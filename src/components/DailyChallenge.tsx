@@ -4,6 +4,7 @@ import { sections } from '../data/sections';
 import { fillInBlankSets } from '../data/toeic/fill-in-blank';
 import AudioButton from './AudioButton';
 import type { PhraseItem } from '../data/types';
+import { buildListeningOptions } from '../utils/listeningQuiz';
 
 // --- Seeded random based on date string ---
 function seededRandom(seed: string) {
@@ -25,15 +26,9 @@ function getTodayString(): string {
 
 // --- Gather all phrase items from all sections ---
 function getAllPhraseItems(): PhraseItem[] {
-  const items: PhraseItem[] = [];
-  for (const section of sections) {
-    for (const category of section.categories) {
-      for (const lesson of category.lessons) {
-        items.push(...lesson.items);
-      }
-    }
-  }
-  return items;
+  return sections.flatMap(section =>
+    section.categories.flatMap(category => category.lessons.flatMap(lesson => lesson.items)),
+  );
 }
 
 // --- Gather idiom items ---
@@ -208,20 +203,12 @@ export default function DailyChallenge({ onProgressChange }: DailyChallengeProps
     // 4. Listening Challenge
     const listenIndex = Math.floor(rng() * allPhrases.length);
     const correctPhrase = allPhrases[listenIndex];
-    // Generate 2 wrong options
-    const wrongOptions: string[] = [];
-    const usedIndices = new Set<number>([listenIndex]);
-    while (wrongOptions.length < 2 && usedIndices.size < allPhrases.length) {
-      const idx = Math.floor(rng() * allPhrases.length);
-      if (!usedIndices.has(idx)) {
-        usedIndices.add(idx);
-        wrongOptions.push(allPhrases[idx].japanese);
-      }
-    }
-    // Place correct answer at a random position
-    const correctPos = Math.floor(rng() * 3);
-    const listeningOptions = [...wrongOptions];
-    listeningOptions.splice(correctPos, 0, correctPhrase.japanese);
+    // Wrong options: same section first, closest in form to the correct answer
+    const sameSection = sections.find(sec => sec.categories.some(cat => cat.lessons.some(l => l.items.some(i => i.id === correctPhrase.id))));
+    const sameSectionPhrases = sameSection
+      ? sameSection.categories.flatMap(cat => cat.lessons.flatMap(l => l.items))
+      : allPhrases;
+    const { options: listeningOptions, correctIndex: correctPos } = buildListeningOptions(correctPhrase, sameSectionPhrases, allPhrases, rng);
 
     const listening: ListeningChallenge = {
       type: 'listening',

@@ -5,6 +5,7 @@ import { sections } from '../data/sections'
 import { fillInBlankSets } from '../data/toeic/fill-in-blank'
 import type { DictionaryEntry, FillInBlankQuestion, PhraseItem } from '../data/types'
 import { shuffleWith } from './dailyQuizSelect'
+import { pickShapedDistractors } from './optionShape'
 import type { DrillDifficulty, DrillGenre, DrillQuestion } from './drillTypes'
 
 type BaseDifficulty = Exclude<DrillDifficulty, 'expert'>
@@ -66,29 +67,18 @@ function getSectionPhraseSources(): SectionPhraseSource[] {
 }
 
 function pickUniqueDistractors<T>(
-  primaryCandidates: readonly T[],
-  fallbackCandidates: readonly T[],
+  tiers: readonly (readonly T[])[],
   correctAnswer: string,
   getAnswer: (candidate: T) => string,
   rand: () => number,
 ): string[] {
-  const used = new Set([correctAnswer.trim()])
-  const distractors: string[] = []
-
-  const addFrom = (candidates: readonly T[]) => {
-    for (const candidate of shuffleWith(candidates, rand)) {
-      const answer = getAnswer(candidate).trim()
-      if (!answer || used.has(answer)) continue
-      used.add(answer)
-      distractors.push(answer)
-      if (distractors.length === 3) break
-    }
-  }
-
-  addFrom(primaryCandidates)
-  if (distractors.length < 3) addFrom(fallbackCandidates)
-
-  return distractors
+  // 同種の出所 → 全体の順に、正解と同じ形式の候補を優先して拾う。
+  return pickShapedDistractors(
+    tiers.map((candidates) => shuffleWith(candidates, rand)),
+    correctAnswer,
+    3,
+    getAnswer,
+  )
 }
 
 export function buildOptions(
@@ -147,7 +137,7 @@ function buildDictionaryVocabPool(
     )
     const options = buildOptions(
       entry.japanese,
-      pickUniqueDistractors(sameLevelEntries, allOtherEntries, entry.japanese, (candidate) => candidate.japanese, rand),
+      pickUniqueDistractors([sameLevelEntries, allOtherEntries], entry.japanese, (candidate) => candidate.japanese, rand),
       rand,
     )
 
@@ -176,8 +166,11 @@ function buildSectionVocabPool(rand: () => number): DrillQuestion[] {
     const options = buildOptions(
       correctAnswer,
       pickUniqueDistractors(
-        sources.filter((candidate) => candidate.item.id !== source.item.id),
-        allSources.filter((candidate) => candidate.item.id !== source.item.id),
+        [
+          sources.filter((candidate) => candidate.sectionId === source.sectionId && candidate.item.id !== source.item.id),
+          sources.filter((candidate) => candidate.item.id !== source.item.id),
+          allSources.filter((candidate) => candidate.item.id !== source.item.id),
+        ],
         correctAnswer,
         (candidate) => candidate.item.japanese,
         rand,
@@ -219,8 +212,12 @@ function buildPhrasePool(
     const options = buildOptions(
       correctAnswer,
       pickUniqueDistractors(
-        sameDifficultySources.filter((candidate) => candidate.item.id !== source.item.id),
-        sources.filter((candidate) => candidate.item.id !== source.item.id),
+        [
+          sameDifficultySources.filter((candidate) => candidate.sectionId === source.sectionId && candidate.item.id !== source.item.id),
+          sources.filter((candidate) => candidate.sectionId === source.sectionId && candidate.item.id !== source.item.id),
+          sameDifficultySources.filter((candidate) => candidate.item.id !== source.item.id),
+          sources.filter((candidate) => candidate.item.id !== source.item.id),
+        ],
         correctAnswer,
         getAnswer,
         rand,

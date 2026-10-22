@@ -157,7 +157,7 @@ export const part4Talks: Part4Question[] = [
           'Detroit',
           'Minneapolis',
           'Chicago',
-          'All three at the same time',
+          'Austin',
         ],
         correctIndex: 2,
         explanation: 'シカゴのオフィスの建設が来月始まり、9月に稼働予定です。デトロイトとミネアポリスは来年初めに予定されています。',

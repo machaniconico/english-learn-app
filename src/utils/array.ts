@@ -10,6 +10,16 @@ export function shuffleArray<T>(arr: T[]): T[] {
   return shuffled;
 }
 
+/** 与えた乱数生成器による Fisher-Yates シャッフル(新配列を返す)。データ依存なしで使える。 */
+export function shuffleWithRand<T>(arr: readonly T[], rand: () => number): T[] {
+  const shuffled = [...arr];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
 /** 2つの文字列配列が同じ長さ・同じ順序で一致するか。 */
 export function arraysEqual(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false;

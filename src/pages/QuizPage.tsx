@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import ListeningQuiz from '../components/ListeningQuiz';
 import ContentLoading from '../components/ContentLoading';
@@ -11,6 +12,12 @@ export default function QuizPage() {
   }>();
 
   const section = useSection(sectionId);
+
+  // 同レッスンに同形式の誤答が足りないときの補充元(同セクション全項目)。
+  const sectionItems = useMemo(
+    () => section?.categories.flatMap((c) => c.lessons.flatMap((l) => l.items)),
+    [section],
+  );
 
   if (section === undefined) {
     return <ContentLoading />;
@@ -60,7 +67,10 @@ export default function QuizPage() {
       </div>
 
       {/* Quiz component */}
-      <ListeningQuiz items={lesson.items} />
+      <ListeningQuiz
+        items={lesson.items}
+        fallbackItems={sectionItems}
+      />
 
       {/* Back to lesson */}
       <div className="mt-8 text-center pb-6">

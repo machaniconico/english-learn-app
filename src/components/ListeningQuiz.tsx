@@ -7,6 +7,8 @@ import { percentage, scoreBarColor, scoreEmoji } from '../utils/quizScoreDisplay
 
 interface ListeningQuizProps {
   items: PhraseItem[];
+  /** 同レッスンに同形式の誤答が足りないときの補充元(例: 同セクションの全項目)。 */
+  fallbackItems?: PhraseItem[];
 }
 
 interface QuizState {
@@ -21,7 +23,7 @@ interface QuizState {
 
 const TOTAL_QUESTIONS = 10;
 
-export default function ListeningQuiz({ items }: ListeningQuizProps) {
+export default function ListeningQuiz({ items, fallbackItems }: ListeningQuizProps) {
   const { speak, stop, speaking } = useSpeechSynthesis();
 
   const totalQuestions = useMemo(
@@ -35,7 +37,7 @@ export default function ListeningQuiz({ items }: ListeningQuizProps) {
     const firstItem = questionPool[0];
     const options = shuffleArray([
       firstItem.japanese,
-      ...pickDistractors(items, firstItem.id, 3),
+      ...pickDistractors(items, firstItem.id, 3, fallbackItems),
     ]);
     return {
       questionIndex: 0,
@@ -53,7 +55,7 @@ export default function ListeningQuiz({ items }: ListeningQuizProps) {
   const initQuestion = useCallback(
     (index: number) => {
       const item = questionPool[index];
-      const distractors = pickDistractors(items, item.id, 3);
+      const distractors = pickDistractors(items, item.id, 3, fallbackItems);
       const options = shuffleArray([item.japanese, ...distractors]);
       setState((prev) => ({
         ...prev,
@@ -65,7 +67,7 @@ export default function ListeningQuiz({ items }: ListeningQuizProps) {
         answered: false,
       }));
     },
-    [items, questionPool]
+    [items, fallbackItems, questionPool]
   );
 
   // Auto-play audio when question changes
@@ -109,7 +111,7 @@ export default function ListeningQuiz({ items }: ListeningQuizProps) {
     setFinished(false);
     const newPool = shuffleArray(items).slice(0, totalQuestions);
     const firstItem = newPool[0];
-    const distractors = pickDistractors(items, firstItem.id, 3);
+    const distractors = pickDistractors(items, firstItem.id, 3, fallbackItems);
     const options = shuffleArray([firstItem.japanese, ...distractors]);
     setState({
       questionIndex: 0,
