@@ -1,6 +1,9 @@
 import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import DrillHeatmap from '../components/DrillHeatmap';
 import { useAnalytics, type LearningEvent, type Stats } from '../hooks/useAnalytics';
 import { useAccuracy } from '../hooks/useAccuracy';
+import { loadDrillStats } from '../utils/drillStats';
 
 // --- Helpers ---
 
@@ -797,6 +800,8 @@ export default function AnalyticsPage() {
 
   const stats = useMemo(() => getStats(period), [getStats, period]);
   const events = useMemo(() => getEventsForPeriod(period), [getEventsForPeriod, period]);
+  const navigate = useNavigate();
+  const drillStats = useMemo(() => loadDrillStats(), []);
   const allEvents = useMemo(() => getEventsForPeriod(90), [getEventsForPeriod]);
 
   return (
@@ -843,6 +848,16 @@ export default function AnalyticsPage() {
 
       {/* Accuracy Analysis */}
       <AccuracyAnalysis />
+
+      {/* Drill Heatmap */}
+      {drillStats.total.answered > 0 && (
+        <DrillHeatmap
+          stats={drillStats}
+          onSelectCell={(genre, difficulty) =>
+            navigate(`/drill?genre=${encodeURIComponent(genre)}&difficulty=${encodeURIComponent(difficulty)}`)
+          }
+        />
+      )}
 
       {/* Category & weekly comparison */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">

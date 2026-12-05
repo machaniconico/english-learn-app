@@ -22,6 +22,14 @@ export interface AchievementInput {
   typingBestPct: number;
   /** total typing-practice plays (gates the typing-perfect badge) */
   typingPlays: number;
+  /** total answered questions in drill mode */
+  drillTotalAnswered?: number;
+  /** best consecutive correct combo in drill mode */
+  drillBestCombo?: number;
+  /** number of 100% quick-drill sessions completed */
+  drillQuickPerfectCount?: number;
+  /** highest correct count in a single time-attack session */
+  drillTimeAttackBestCorrect?: number;
 }
 
 export interface Achievement {
@@ -77,6 +85,38 @@ const DEFS: AchievementDef[] = [
     target: 100,
     current: (i) => i.typingBestPct,
     gate: (i) => i.typingPlays >= 1,
+  },
+  {
+    id: 'drill-50',
+    icon: '📝',
+    title: 'ドリル50問',
+    description: 'ドリルで累計50問回答',
+    target: 50,
+    current: (i) => i.drillTotalAnswered ?? 0,
+  },
+  {
+    id: 'drill-combo-10',
+    icon: '🔥',
+    title: '10連続正解',
+    description: 'ドリルで10問連続正解を達成',
+    target: 10,
+    current: (i) => i.drillBestCombo ?? 0,
+  },
+  {
+    id: 'drill-quick-perfect',
+    icon: '💯',
+    title: 'クイック満点',
+    description: 'クイックドリルで正答率100%達成',
+    target: 1,
+    current: (i) => i.drillQuickPerfectCount ?? 0,
+  },
+  {
+    id: 'drill-ta-15',
+    icon: '⚡',
+    title: 'スピードスター',
+    description: 'タイムアタックで15問以上正解',
+    target: 15,
+    current: (i) => i.drillTimeAttackBestCorrect ?? 0,
   },
 ];
 

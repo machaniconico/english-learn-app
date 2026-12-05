@@ -113,4 +113,18 @@ describe('evaluateAchievements', () => {
     expect(a.unlocked).toBe(false);
     expect(a.progress).toEqual({ current: 80, target: 100 });
   });
+
+  it('evaluates drill achievement badges properly', () => {
+    expect(find({ ...zero, drillTotalAnswered: 49 }, 'drill-50').unlocked).toBe(false);
+    expect(find({ ...zero, drillTotalAnswered: 50 }, 'drill-50').unlocked).toBe(true);
+
+    expect(find({ ...zero, drillBestCombo: 9 }, 'drill-combo-10').unlocked).toBe(false);
+    expect(find({ ...zero, drillBestCombo: 10 }, 'drill-combo-10').unlocked).toBe(true);
+
+    expect(find({ ...zero, drillQuickPerfectCount: 0 }, 'drill-quick-perfect').unlocked).toBe(false);
+    expect(find({ ...zero, drillQuickPerfectCount: 1 }, 'drill-quick-perfect').unlocked).toBe(true);
+
+    expect(find({ ...zero, drillTimeAttackBestCorrect: 14 }, 'drill-ta-15').unlocked).toBe(false);
+    expect(find({ ...zero, drillTimeAttackBestCorrect: 15 }, 'drill-ta-15').unlocked).toBe(true);
+  });
 });

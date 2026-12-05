@@ -1,4 +1,5 @@
-import { RotateCcw, Settings, Trophy } from 'lucide-react';
+import { Clock, Flame, RotateCcw, Settings, Sparkles, Trophy } from 'lucide-react';
+import { formatElapsedMs } from '../utils/drillRecords';
 import { percentage, scoreBarColor } from '../utils/quizScoreDisplay';
 import { DRILL_GENRES, type DrillGenre, type DrillQuestion } from '../utils/drillTypes';
 
@@ -12,10 +13,22 @@ export interface DrillAnswerRecord {
 
 interface DrillQuickSummaryProps {
   records: DrillAnswerRecord[];
-  /** 同じ設定でもう一度クイックセッションを始める。 */
+  /** 同じ設定でもう一度セッションを始める。 */
   onRestart: () => void;
   /** 設定(出題)画面へ戻る。 */
   onBackToSettings: () => void;
+  /** セッション経過時間(ms)。未指定なら非表示。 */
+  elapsedMs?: number;
+  /** セッション内の最大連続正解数。未指定なら非表示。 */
+  maxCombo?: number;
+  /** 自己ベスト更新フラグ。 */
+  isNewBest?: boolean;
+  /** 最大コンボ自己ベスト更新フラグ。 */
+  isNewComboBest?: boolean;
+  /** 表示モード。未指定はクイックセッション。 */
+  mode?: 'quick' | 'time-attack';
+  /** タイムアタックの制限時間(秒)。 */
+  timeAttackSeconds?: 60 | 120;
 }
 
 interface GenreBreakdownItem {
@@ -33,11 +46,21 @@ export default function DrillQuickSummary({
   records,
   onRestart,
   onBackToSettings,
+  elapsedMs,
+  maxCombo,
+  isNewBest = false,
+  isNewComboBest = false,
+  mode = 'quick',
+  timeAttackSeconds,
 }: DrillQuickSummaryProps) {
   const total = records.length;
   const correctCount = records.filter((record) => record.correct).length;
   const accuracy = percentage(correctCount, total);
   const wrongRecords = records.filter((record) => !record.correct);
+  const isTimeAttack = mode === 'time-attack';
+  const headingText = isTimeAttack
+    ? `タイムアタック結果${timeAttackSeconds ? `（${timeAttackSeconds}秒）` : ''}`
+    : 'クイックセッション結果';
 
   const breakdown: GenreBreakdownItem[] = DRILL_GENRES.map(({ value }) => {
     const forGenre = records.filter((record) => record.question.genre === value);
@@ -62,16 +85,42 @@ export default function DrillQuickSummary({
           id="drill-quick-summary-heading"
           className="text-xl font-bold text-gray-900 dark:text-gray-100"
         >
-          クイックセッション結果
+          {headingText}
         </h2>
+        {(isNewBest || isNewComboBest) && (
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            {isNewBest && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                NEW BEST!
+              </span>
+            )}
+            {isNewComboBest && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700 dark:bg-orange-900/50 dark:text-orange-300">
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                最大コンボ更新!
+              </span>
+            )}
+          </div>
+        )}
         <div
           role="status"
           aria-live="polite"
-          aria-label={`${total}問中${correctCount}問正解 ${accuracy}パーセント`}
+          aria-label={
+            isTimeAttack
+              ? `${correctCount}問正解 ${total}問中 ${accuracy}パーセント`
+              : `${total}問中${correctCount}問正解 ${accuracy}パーセント`
+          }
           className="mt-5 inline-flex items-baseline gap-1"
         >
           <span className="text-5xl font-bold text-sky-600 dark:text-sky-400">{correctCount}</span>
-          <span className="text-2xl text-gray-400">/ {total}</span>
+          {isTimeAttack ? (
+            <span className="text-xl font-semibold text-gray-500 dark:text-gray-400">
+              問正解
+            </span>
+          ) : (
+            <span className="text-2xl text-gray-400">/ {total}</span>
+          )}
         </div>
         <div className="mx-auto mt-4 h-3 w-full max-w-md overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
           <div
@@ -80,7 +129,25 @@ export default function DrillQuickSummary({
             style={{ width: `${accuracy}%` }}
           />
         </div>
-        <p className="mt-2 text-sm text-gray-400 dark:text-gray-500">{accuracy}% 正解</p>
+        <p className="mt-2 text-sm text-gray-400 dark:text-gray-500">
+          {isTimeAttack ? `${total}問回答・${accuracy}% 正解` : `${accuracy}% 正解`}
+        </p>
+        {(elapsedMs !== undefined || (maxCombo !== undefined && maxCombo > 0)) && (
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-gray-600 dark:text-gray-300">
+            {elapsedMs !== undefined && !isTimeAttack && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 dark:bg-gray-700">
+                <Clock className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                クリアタイム {formatElapsedMs(elapsedMs)}
+              </span>
+            )}
+            {maxCombo !== undefined && maxCombo > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 dark:bg-gray-700">
+                <Flame className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />
+                最大コンボ {maxCombo}連続
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {breakdown.length > 0 && (

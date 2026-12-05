@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Flame } from 'lucide-react';
+import { Flame, Grid3x3, History, Play, Timer, Trophy } from 'lucide-react';
+import DrillHeatmap from './DrillHeatmap';
 import DrillQuickSummary, { type DrillAnswerRecord } from './DrillQuickSummary';
 import { useAccuracy } from '../hooks/useAccuracy';
 import { useDrillMistakes } from '../hooks/useDrillMistakes';
+import { useDrillRecords } from '../hooks/useDrillRecords';
 import { useProgress } from '../hooks/useProgress';
 import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { resolveNextQuestion } from '../utils/drillEngine';
+import {
+  formatElapsedMs,
+  type DrillSessionMode,
+  type TimeAttackKey,
+} from '../utils/drillRecords';
 import {
   isSpaceKey,
   OPTION_LABELS,
@@ -35,17 +42,80 @@ import {
   type DrillTimer,
 } from '../utils/drillTypes';
 
-type DrillPhase = 'active' | 'summary' | 'quick-summary';
+type DrillPhase = 'active' | 'ta-ready' | 'summary' | 'quick-summary';
 
-/** クイックセッションの問題数。'endless' は従来どおり止めるまで連続出題する。 */
-type DrillSessionLength = 'endless' | '5' | '10' | '20';
+/** セッション長。'endless' は従来どおり連続出題、'5'/'10'/'20' はクイック、'ta-60'/'ta-120' はタイムアタック。 */
+type DrillSessionLength = 'endless' | '5' | '10' | '20' | 'ta-60' | 'ta-120';
 
 const DRILL_SESSION_LENGTHS: { value: DrillSessionLength; label: string }[] = [
   { value: 'endless', label: 'エンドレス' },
   { value: '5', label: '5問' },
   { value: '10', label: '10問' },
   { value: '20', label: '20問' },
+  { value: 'ta-60', label: 'タイムアタック 60秒' },
+  { value: 'ta-120', label: 'タイムアタック 120秒' },
 ];
+
+function isQuickLength(length: DrillSessionLength): boolean {
+  return length === '5' || length === '10' || length === '20';
+}
+
+function isTimeAttackLength(length: DrillSessionLength): boolean {
+  return length === 'ta-60' || length === 'ta-120';
+}
+
+function timeAttackDurationSeconds(length: DrillSessionLength): 60 | 120 | 0 {
+  if (length === 'ta-60') return 60;
+  if (length === 'ta-120') return 120;
+  return 0;
+}
+
+function timeAttackKeyFromLength(length: DrillSessionLength): TimeAttackKey | null {
+  if (length === 'ta-60') return '60';
+  if (length === 'ta-120') return '120';
+  return null;
+}
+
+function sessionModeFromLength(length: DrillSessionLength): DrillSessionMode {
+  if (length === '5') return 'quick-5';
+  if (length === '10') return 'quick-10';
+  if (length === '20') return 'quick-20';
+  if (length === 'ta-60') return 'ta-60';
+  if (length === 'ta-120') return 'ta-120';
+  return 'endless';
+}
+
+function modeLabel(mode: DrillSessionMode): string {
+  switch (mode) {
+    case 'quick-5':
+      return '5問';
+    case 'quick-10':
+      return '10問';
+    case 'quick-20':
+      return '20問';
+    case 'ta-60':
+      return 'TA 60秒';
+    case 'ta-120':
+      return 'TA 120秒';
+    default:
+      return 'エンドレス';
+  }
+}
+
+interface SummaryMeta {
+  elapsedMs: number;
+  maxCombo: number;
+  isNewBest: boolean;
+  isNewComboBest: boolean;
+  mode: 'quick' | 'time-attack';
+  timeAttackSeconds?: 60 | 120;
+}
+
+interface TimeAttackFeedback {
+  id: number;
+  correct: boolean;
+  correctOption: string;
+}
 
 const DRILL_SESSION_LENGTH_VALUES = DRILL_SESSION_LENGTHS.map((item) => item.value);
 
@@ -100,6 +170,10 @@ interface DrillRuntime {
 interface DrillModeProps {
   /** テスト用に乱数を固定する。未指定なら通常の Math.random を使う。 */
   rand?: () => number;
+  /** URLクエリ等から初期ジャンルを上書きする場合に指定。 */
+  initialGenre?: DrillGenreSelection;
+  /** URLクエリ等から初期難易度を上書きする場合に指定。 */
+  initialDifficulty?: DrillDifficulty;
 }
 
 const RANDOM_GENRE_LABEL = 'ランダム';
@@ -127,15 +201,21 @@ function genreSelectionLabel(selection: DrillGenreSelection): string {
   return genreLabel(selection);
 }
 
-export default function DrillMode({ rand }: DrillModeProps) {
+export default function DrillMode({
+  rand,
+  initialGenre,
+  initialDifficulty,
+}: DrillModeProps) {
   const prefs = useMemo(() => loadDrillPrefs(), []);
+  const resolvedInitialGenre = initialGenre ?? prefs.genre;
+  const resolvedInitialDifficulty = initialDifficulty ?? prefs.difficulty;
   const initialSessionLength = useMemo(() => loadDrillSessionLength(), []);
   const initialStats = useMemo<DrillStatsData>(() => loadDrillStats(), []);
   const initialRuntime = useMemo<DrillRuntime>(() => {
     const loadedRecent = loadDrillRecent();
     const result = resolveNextQuestion(
-      prefs.genre,
-      prefs.difficulty,
+      resolvedInitialGenre,
+      resolvedInitialDifficulty,
       loadedRecent,
       initialStats.byGenre,
       initialStats.byGenreDifficulty,
@@ -145,15 +225,28 @@ export default function DrillMode({ rand }: DrillModeProps) {
       question: result?.question ?? null,
       recent: result?.recent ?? loadedRecent,
     };
-  }, [initialStats.byGenre, initialStats.byGenreDifficulty, prefs.difficulty, prefs.genre, rand]);
+  }, [
+    initialStats.byGenre,
+    initialStats.byGenreDifficulty,
+    rand,
+    resolvedInitialDifficulty,
+    resolvedInitialGenre,
+  ]);
   const { logResult } = useAccuracy();
   const { recordStudyDay } = useProgress();
   const { speak, speaking } = useSpeechSynthesis();
   const { addMistake: recordMistake } = useDrillMistakes();
+  const {
+    records: drillRecords,
+    recordSession: recordDrillHistory,
+    updateBestCombo,
+  } = useDrillRecords();
 
-  const [phase, setPhase] = useState<DrillPhase>('active');
-  const [difficulty, setDifficulty] = useState<DrillDifficulty>(prefs.difficulty);
-  const [genreSelection, setGenreSelection] = useState<DrillGenreSelection>(prefs.genre);
+  const [phase, setPhase] = useState<DrillPhase>(() =>
+    isTimeAttackLength(initialSessionLength) ? 'ta-ready' : 'active',
+  );
+  const [difficulty, setDifficulty] = useState<DrillDifficulty>(resolvedInitialDifficulty);
+  const [genreSelection, setGenreSelection] = useState<DrillGenreSelection>(resolvedInitialGenre);
   const [timer, setTimer] = useState<DrillTimer>(prefs.timer);
   const [stats, setStats] = useState<DrillStatsData>(initialStats);
   const [recent, setRecent] = useState<string[]>(initialRuntime.recent);
@@ -161,6 +254,13 @@ export default function DrillMode({ rand }: DrillModeProps) {
   const [sessionLength, setSessionLength] = useState<DrillSessionLength>(initialSessionLength);
   const [combo, setCombo] = useState(0);
   const [sessionRecords, setSessionRecords] = useState<DrillAnswerRecord[]>([]);
+  const [summaryMeta, setSummaryMeta] = useState<SummaryMeta | null>(null);
+  const [taRemainingSeconds, setTaRemainingSeconds] = useState<number>(() =>
+    timeAttackDurationSeconds(initialSessionLength),
+  );
+  const [taFeedback, setTaFeedback] = useState<TimeAttackFeedback | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showHeatmap, setShowHeatmap] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState<DrillQuestion | null>(
     initialRuntime.question,
   );
@@ -171,6 +271,12 @@ export default function DrillMode({ rand }: DrillModeProps) {
     return initialTimerSeconds > 0 ? initialTimerSeconds : null;
   });
   const completedQuestionIdRef = useRef<string | null>(null);
+  const sessionStartedAtRef = useRef<number>(0);
+  const sessionMaxComboRef = useRef<number>(0);
+  const comboRef = useRef<number>(0);
+  const sessionRef = useRef<SessionStats>({ answered: 0, correct: 0 });
+  const taFeedbackSeqRef = useRef<number>(0);
+  const taFinishedRef = useRef<boolean>(false);
   // 回答直後に「次へ」相当へフォーカスを移し、設問切り替え時に設問カードへフォーカスを移す。
   const nextButtonRef = useRef<HTMLButtonElement>(null);
   const questionCardRef = useRef<HTMLDivElement>(null);
@@ -180,13 +286,18 @@ export default function DrillMode({ rand }: DrillModeProps) {
   const advancingRef = useRef(false);
 
   const answered = selectedIndex !== null || timedOut;
-  const timerDuration = timerSeconds(timer);
+  const isQuick = isQuickLength(sessionLength);
+  const isTimeAttack = isTimeAttackLength(sessionLength);
+  const taTotalSeconds = timeAttackDurationSeconds(sessionLength);
+  const timerDuration = isTimeAttack ? 0 : timerSeconds(timer);
   const visibleRemainingSeconds = remainingSeconds ?? timerDuration;
   const isTimerAlmostOver = visibleRemainingSeconds <= 3;
+  const isTaAlmostOver = taRemainingSeconds <= 10;
+  const taProgressPct =
+    taTotalSeconds > 0 ? Math.max(0, Math.min(100, Math.round((taRemainingSeconds / taTotalSeconds) * 100))) : 0;
   const sessionRate = percent(session.correct, session.answered);
   const totalRate = percent(stats.total.correct, stats.total.answered);
   const questionNumber = session.answered + (answered ? 0 : 1);
-  const isQuick = sessionLength !== 'endless';
   const quickTarget = isQuick ? Number(sessionLength) : 0;
   const quickComplete = isQuick && session.answered >= quickTarget;
   const quickProgressPct =
@@ -224,6 +335,12 @@ export default function DrillMode({ rand }: DrillModeProps) {
     stats.byGenreDifficulty,
     timerDuration,
   ]);
+
+  useEffect(() => {
+    if (sessionStartedAtRef.current === 0) {
+      sessionStartedAtRef.current = Date.now();
+    }
+  }, []);
 
   useEffect(() => {
     saveDrillRecent(recent);
@@ -294,6 +411,52 @@ export default function DrillMode({ rand }: DrillModeProps) {
     [answered, difficulty, genreSelection, sessionLength],
   );
 
+  const finishTimeAttack = useCallback(() => {
+    if (taFinishedRef.current) return;
+    taFinishedRef.current = true;
+    const finalSession = sessionRef.current;
+    const rate = percent(finalSession.correct, finalSession.answered);
+    const elapsedMs =
+      sessionStartedAtRef.current > 0 ? Math.max(0, Date.now() - sessionStartedAtRef.current) : 0;
+    const maxCombo = sessionMaxComboRef.current;
+
+    if (finalSession.answered > 0) {
+      logResult({
+        type: 'drill',
+        setId: 'drill',
+        score: rate,
+        total: finalSession.answered,
+        correct: finalSession.correct,
+      });
+    }
+
+    const recordResult =
+      finalSession.answered > 0
+        ? recordDrillHistory({
+            mode: sessionModeFromLength(sessionLength),
+            answered: finalSession.answered,
+            correct: finalSession.correct,
+            accuracy: rate,
+            maxCombo,
+            elapsedMs,
+            genre: genreSelection,
+            difficulty,
+            timestamp: Date.now(),
+          })
+        : { isNewBest: false, isNewComboBest: false };
+
+    const taSeconds = timeAttackDurationSeconds(sessionLength);
+    setSummaryMeta({
+      elapsedMs,
+      maxCombo,
+      isNewBest: recordResult.isNewBest,
+      isNewComboBest: recordResult.isNewComboBest,
+      mode: 'time-attack',
+      timeAttackSeconds: taSeconds === 60 || taSeconds === 120 ? taSeconds : undefined,
+    });
+    setPhase('quick-summary');
+  }, [difficulty, genreSelection, logResult, recordDrillHistory, sessionLength]);
+
   const completeCurrentQuestion = useCallback(
     (correct: boolean, optionIndex: number | null) => {
       if (!currentQuestion || phase !== 'active') return;
@@ -303,26 +466,82 @@ export default function DrillMode({ rand }: DrillModeProps) {
       if (!correct) {
         recordMistake(currentQuestion);
       }
-      setSelectedIndex(optionIndex);
-      setTimedOut(optionIndex === null);
-      setSession((prev) => ({
-        answered: prev.answered + 1,
-        correct: prev.correct + (correct ? 1 : 0),
-      }));
-      setCombo((prev) => (correct ? prev + 1 : 0));
-      // クイックセッションの結果画面(内訳・間違い一覧)用に回答を控える。エンドレスでは保持しない。
-      if (isQuick) {
+
+      const nextSession = {
+        answered: sessionRef.current.answered + 1,
+        correct: sessionRef.current.correct + (correct ? 1 : 0),
+      };
+      sessionRef.current = nextSession;
+      setSession(nextSession);
+
+      const nextCombo = correct ? comboRef.current + 1 : 0;
+      comboRef.current = nextCombo;
+      if (nextCombo > sessionMaxComboRef.current) {
+        sessionMaxComboRef.current = nextCombo;
+      }
+      setCombo(nextCombo);
+
+      // クイック / タイムアタックの結果画面(内訳・間違い一覧)用に回答を控える。
+      if (isQuick || isTimeAttack) {
         setSessionRecords((prev) => [
           ...prev,
           { question: currentQuestion, selectedIndex: optionIndex, correct },
         ]);
       }
-      setStats((prev) =>
-        recordDrillAnswer(prev, currentQuestion.genre, currentQuestion.difficulty, correct),
+
+      const nextStats = recordDrillAnswer(
+        stats,
+        currentQuestion.genre,
+        currentQuestion.difficulty,
+        correct,
       );
+      setStats(nextStats);
       recordStudyDay();
+
+      // タイムアタック中は解説待ちを挟まず、正誤インジケータを出して即座に次の問題へ進む。
+      if (isTimeAttack) {
+        taFeedbackSeqRef.current += 1;
+        setTaFeedback({
+          id: taFeedbackSeqRef.current,
+          correct,
+          correctOption: currentQuestion.options[currentQuestion.correctIndex] ?? '',
+        });
+        const nextResult = resolveNextQuestion(
+          genreSelection,
+          difficulty,
+          recent,
+          nextStats.byGenre,
+          nextStats.byGenreDifficulty,
+          rand,
+        );
+        completedQuestionIdRef.current = null;
+        setSelectedIndex(null);
+        setTimedOut(false);
+        if (nextResult) {
+          setCurrentQuestion(nextResult.question);
+          setRecent(nextResult.recent);
+        } else {
+          setCurrentQuestion(null);
+        }
+        return;
+      }
+
+      setSelectedIndex(optionIndex);
+      setTimedOut(optionIndex === null);
     },
-    [currentQuestion, phase, recordMistake, recordStudyDay, isQuick],
+    [
+      currentQuestion,
+      difficulty,
+      genreSelection,
+      isQuick,
+      isTimeAttack,
+      phase,
+      rand,
+      recent,
+      recordMistake,
+      recordStudyDay,
+      stats,
+    ],
   );
 
   const handleAnswer = useCallback(
@@ -334,8 +553,8 @@ export default function DrillMode({ rand }: DrillModeProps) {
     [answered, completeCurrentQuestion, currentQuestion, phase],
   );
 
-  // タイマー稼働中は1秒ごとにカウントダウンし、0で時間切れとして確定する。
-  // 残り時間のリセットは出題・タイマー変更の各ハンドラ側で行うため、ここでは減算のみ。
+  // 1問ごとタイマー稼働中は1秒ごとにカウントダウンし、0で時間切れとして確定する。
+  // タイムアタック中は timerDuration === 0 となるため実行されない。
   useEffect(() => {
     if (phase !== 'active' || !currentQuestion || answered || timerDuration === 0) return;
 
@@ -352,7 +571,27 @@ export default function DrillMode({ rand }: DrillModeProps) {
     return () => window.clearInterval(intervalId);
   }, [answered, currentQuestion, phase, timerDuration, completeCurrentQuestion]);
 
+  // タイムアタック全体のカウントダウン。0秒になったら即座に結果画面へ遷移する。
+  useEffect(() => {
+    if (phase !== 'active' || !isTimeAttack || taTotalSeconds === 0) return;
+
+    let remaining = taTotalSeconds;
+    const intervalId = window.setInterval(() => {
+      remaining -= 1;
+      setTaRemainingSeconds(remaining);
+      if (remaining <= 0) {
+        window.clearInterval(intervalId);
+        finishTimeAttack();
+      }
+    }, 1000);
+
+    return () => window.clearInterval(intervalId);
+  }, [finishTimeAttack, isTimeAttack, phase, taTotalSeconds]);
+
   const finishQuickSession = useCallback(() => {
+    const elapsedMs =
+      sessionStartedAtRef.current > 0 ? Math.max(0, Date.now() - sessionStartedAtRef.current) : 0;
+    const maxCombo = sessionMaxComboRef.current;
     if (session.answered > 0) {
       logResult({
         type: 'drill',
@@ -362,8 +601,30 @@ export default function DrillMode({ rand }: DrillModeProps) {
         correct: session.correct,
       });
     }
+    const recordResult =
+      session.answered > 0
+        ? recordDrillHistory({
+            mode: sessionModeFromLength(sessionLength),
+            answered: session.answered,
+            correct: session.correct,
+            accuracy: sessionRate,
+            maxCombo,
+            elapsedMs,
+            genre: genreSelection,
+            difficulty,
+            timestamp: Date.now(),
+          })
+        : { isNewBest: false, isNewComboBest: false };
+
+    setSummaryMeta({
+      elapsedMs,
+      maxCombo,
+      isNewBest: recordResult.isNewBest,
+      isNewComboBest: recordResult.isNewComboBest,
+      mode: 'quick',
+    });
     setPhase('quick-summary');
-  }, [logResult, session, sessionRate]);
+  }, [difficulty, genreSelection, logResult, recordDrillHistory, session, sessionLength, sessionRate]);
 
   const handleNext = useCallback(() => {
     if (!answered) return;
@@ -434,6 +695,13 @@ export default function DrillMode({ rand }: DrillModeProps) {
   }, [currentQuestion, speak]);
 
   const handleFinish = useCallback(() => {
+    if (isTimeAttack) {
+      finishTimeAttack();
+      return;
+    }
+    if (sessionMaxComboRef.current > 0) {
+      updateBestCombo(sessionMaxComboRef.current);
+    }
     if (session.answered > 0) {
       logResult({
         type: 'drill',
@@ -444,11 +712,16 @@ export default function DrillMode({ rand }: DrillModeProps) {
       });
     }
     setPhase('summary');
-  }, [logResult, session, sessionRate]);
+  }, [finishTimeAttack, isTimeAttack, logResult, session, sessionRate, updateBestCombo]);
 
   // セッションのカウンタ・コンボ・記録をリセットし、新しい問題から出題フェーズを開始する。
   const beginSession = useCallback(
-    (nextGenre: DrillGenreSelection, nextDifficulty: DrillDifficulty) => {
+    (
+      nextGenre: DrillGenreSelection,
+      nextDifficulty: DrillDifficulty,
+      nextLength: DrillSessionLength = sessionLength,
+      startImmediately = false,
+    ) => {
       const result = resolveNextQuestion(
         nextGenre,
         nextDifficulty,
@@ -457,34 +730,65 @@ export default function DrillMode({ rand }: DrillModeProps) {
         stats.byGenreDifficulty,
         rand,
       );
+      const nextIsTa = isTimeAttackLength(nextLength);
+      const nextTaDuration = timeAttackDurationSeconds(nextLength);
+      const nextPerQuestionTimer = nextIsTa ? 0 : timerSeconds(timer);
+
       completedQuestionIdRef.current = null;
       advancingRef.current = false;
+      taFinishedRef.current = false;
+      sessionStartedAtRef.current = Date.now();
+      sessionMaxComboRef.current = 0;
+      comboRef.current = 0;
+      sessionRef.current = { answered: 0, correct: 0 };
+
       setSession({ answered: 0, correct: 0 });
       setSessionRecords([]);
+      setSummaryMeta(null);
       setCombo(0);
+      setTaFeedback(null);
+      setTaRemainingSeconds(nextTaDuration);
       setCurrentQuestion(result?.question ?? null);
       setRecent(result?.recent ?? recent);
       setSelectedIndex(null);
       setTimedOut(false);
-      setRemainingSeconds(result && timerDuration > 0 ? timerDuration : null);
-      setPhase('active');
+      setRemainingSeconds(result && nextPerQuestionTimer > 0 ? nextPerQuestionTimer : null);
+      setPhase(nextIsTa && !startImmediately ? 'ta-ready' : 'active');
     },
-    [rand, recent, stats.byGenre, stats.byGenreDifficulty, timerDuration],
+    [rand, recent, sessionLength, stats.byGenre, stats.byGenreDifficulty, timer],
   );
 
   const handleRestart = useCallback(() => {
-    beginSession(genreSelection, difficulty);
-  }, [beginSession, difficulty, genreSelection]);
+    beginSession(genreSelection, difficulty, sessionLength, isTimeAttack);
+  }, [beginSession, difficulty, genreSelection, isTimeAttack, sessionLength]);
+
+  const handleBackToSettings = useCallback(() => {
+    beginSession(genreSelection, difficulty, sessionLength, false);
+  }, [beginSession, difficulty, genreSelection, sessionLength]);
+
+  const handleStartTimeAttack = useCallback(() => {
+    beginSession(genreSelection, difficulty, sessionLength, true);
+  }, [beginSession, difficulty, genreSelection, sessionLength]);
 
   const handleSessionLengthChange = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
       const nextLength = event.target.value as DrillSessionLength;
       setSessionLength(nextLength);
       persistDrillPrefs({ genre: genreSelection, difficulty, timer }, nextLength);
-      // セッション長を変えたら進捗を仕切り直し、新しい問題から数え始める。
-      beginSession(genreSelection, difficulty);
+      // セッション長を変えたら進捗を仕切り直し、タイムアタックなら待機画面へ。
+      beginSession(genreSelection, difficulty, nextLength, false);
     },
     [beginSession, difficulty, genreSelection, timer],
+  );
+
+  const handleSelectHeatmapCell = useCallback(
+    (nextGenre: DrillGenre, nextDifficulty: DrillDifficulty) => {
+      setGenreSelection(nextGenre);
+      setDifficulty(nextDifficulty);
+      persistDrillPrefs({ genre: nextGenre, difficulty: nextDifficulty, timer }, sessionLength);
+      beginSession(nextGenre, nextDifficulty, sessionLength, false);
+    },
+    [beginSession, sessionLength, timer],
   );
 
   const renderControls = () => (
@@ -545,7 +849,8 @@ export default function DrillMode({ rand }: DrillModeProps) {
             id="drill-timer"
             value={timer}
             onChange={handleTimerChange}
-            className="w-full rounded-xl border-2 border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 shadow-sm transition-colors focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:focus:border-sky-500"
+            disabled={isTimeAttack}
+            className="w-full rounded-xl border-2 border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 shadow-sm transition-colors focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-300 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:focus:border-sky-500"
           >
             {DRILL_TIMERS.map((item) => (
               <option key={item.value} value={item.value}>
@@ -589,7 +894,7 @@ export default function DrillMode({ rand }: DrillModeProps) {
         </div>
       )}
 
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div
           aria-label={`今回 ${session.answered}問中${session.correct}問正解 ${sessionRate}パーセント`}
           className="rounded-xl bg-sky-50 p-3 dark:bg-sky-950/40"
@@ -611,6 +916,18 @@ export default function DrillMode({ rand }: DrillModeProps) {
             {stats.total.correct} / {stats.total.answered}
             <span className="ml-2 text-sm font-semibold text-gray-500 dark:text-gray-400">
               {totalRate}%
+            </span>
+          </p>
+        </div>
+        <div
+          aria-label={`最大コンボ ${drillRecords.bestCombo}連続`}
+          className="rounded-xl bg-orange-50 p-3 dark:bg-orange-950/30"
+        >
+          <p className="text-xs font-semibold text-orange-700 dark:text-orange-300">最大コンボ</p>
+          <p className="mt-1 text-lg font-bold text-gray-900 dark:text-gray-100">
+            {drillRecords.bestCombo}
+            <span className="ml-1 text-sm font-semibold text-gray-500 dark:text-gray-400">
+              連続
             </span>
           </p>
         </div>
@@ -700,13 +1017,138 @@ export default function DrillMode({ rand }: DrillModeProps) {
     );
   };
 
+  const renderHeatmapSection = () => (
+    <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+      <button
+        type="button"
+        onClick={() => setShowHeatmap((prev) => !prev)}
+        aria-expanded={showHeatmap}
+        className="flex w-full items-center justify-between text-left text-sm font-bold text-gray-800 dark:text-gray-100"
+      >
+        <span className="inline-flex items-center gap-2">
+          <Grid3x3 className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+          ジャンル×難易度 苦手ヒートマップ
+        </span>
+        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+          {showHeatmap ? '閉じる' : '表示'}
+        </span>
+      </button>
+      {showHeatmap && (
+        <div className="mt-4">
+          <DrillHeatmap stats={stats} onSelectCell={handleSelectHeatmapCell} />
+        </div>
+      )}
+    </div>
+  );
+
+  const renderHistorySection = () => {
+    if (drillRecords.history.length === 0) return null;
+    const recentHistory = drillRecords.history.slice(0, 5);
+    return (
+      <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+        <button
+          type="button"
+          onClick={() => setShowHistory((prev) => !prev)}
+          aria-expanded={showHistory}
+          className="flex w-full items-center justify-between text-left text-sm font-bold text-gray-800 dark:text-gray-100"
+        >
+          <span className="inline-flex items-center gap-2">
+            <History className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            最近のセッション履歴 ({drillRecords.history.length})
+          </span>
+          <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+            {showHistory ? '閉じる' : '表示'}
+          </span>
+        </button>
+        {showHistory && (
+          <ul className="mt-3 space-y-2">
+            {recentHistory.map((item, idx) => (
+              <li
+                key={`${item.timestamp}-${idx}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2 text-xs dark:border-gray-700 dark:bg-gray-900/40"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="rounded bg-sky-100 px-2 py-0.5 font-bold text-sky-700 dark:bg-sky-900/50 dark:text-sky-300">
+                    {modeLabel(item.mode)}
+                  </span>
+                  <span className="text-gray-600 dark:text-gray-300">
+                    {difficultyLabel(item.difficulty)} / {genreSelectionLabel(item.genre)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 font-semibold text-gray-800 dark:text-gray-100">
+                  <span>
+                    {item.correct}/{item.answered} ({item.accuracy}%)
+                  </span>
+                  <span className="text-gray-500 dark:text-gray-400">
+                    {formatElapsedMs(item.elapsedMs)}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  };
+
   if (phase === 'quick-summary') {
     return (
       <DrillQuickSummary
         records={sessionRecords}
         onRestart={handleRestart}
-        onBackToSettings={handleRestart}
+        onBackToSettings={handleBackToSettings}
+        elapsedMs={summaryMeta?.elapsedMs}
+        maxCombo={summaryMeta?.maxCombo}
+        isNewBest={summaryMeta?.isNewBest}
+        isNewComboBest={summaryMeta?.isNewComboBest}
+        mode={summaryMeta?.mode}
+        timeAttackSeconds={summaryMeta?.timeAttackSeconds}
       />
+    );
+  }
+
+  if (phase === 'ta-ready') {
+    const taKey = timeAttackKeyFromLength(sessionLength);
+    const best = taKey ? drillRecords.timeAttackBests[taKey] : undefined;
+    return (
+      <section
+        className="animate-fade-in-up mx-auto mb-6 w-full max-w-3xl space-y-4"
+        aria-labelledby="drill-mode-heading"
+      >
+        {renderControls()}
+        <div className="rounded-2xl border border-sky-200 bg-white p-6 text-center shadow-sm dark:border-sky-800 dark:bg-gray-800">
+          <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 shadow-md">
+            <Timer className="h-7 w-7 text-white" aria-hidden="true" />
+          </div>
+          <h2
+            id="drill-mode-heading"
+            className="text-xl font-bold text-gray-900 dark:text-gray-100"
+          >
+            タイムアタック（{taTotalSeconds}秒）
+          </h2>
+          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+            制限時間内にできるだけ多く正解しよう。回答すると即座に次の問題へ進みます。
+          </p>
+          {best && (
+            <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-amber-50 px-4 py-1.5 text-sm font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+              <Trophy className="h-4 w-4" aria-hidden="true" />
+              ハイスコア: {best.correct}問正解（{best.accuracy}%）
+            </div>
+          )}
+          <div className="mt-6">
+            <button
+              type="button"
+              onClick={handleStartTimeAttack}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-8 py-3 font-bold text-white shadow-sm transition-colors hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:ring-offset-2"
+            >
+              <Play className="h-5 w-5" aria-hidden="true" />
+              スタート
+            </button>
+          </div>
+        </div>
+        {renderHeatmapSection()}
+        {renderHistorySection()}
+      </section>
     );
   }
 
@@ -803,6 +1245,68 @@ export default function DrillMode({ rand }: DrillModeProps) {
             )}
           </div>
         </div>
+
+        {isTimeAttack && currentQuestion && (
+          <div className="mb-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span
+                role="timer"
+                aria-live="off"
+                aria-label={`タイムアタック残り時間 ${taRemainingSeconds}秒`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${
+                  isTaAlmostOver
+                    ? 'animate-pulse bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                }`}
+              >
+                <Timer className="h-4 w-4" aria-hidden="true" />
+                残り {taRemainingSeconds} 秒
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-sky-700 dark:text-sky-300">
+                  {session.correct} 問正解
+                </span>
+                {combo >= 2 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-xs font-bold text-orange-600 dark:bg-orange-900/50 dark:text-orange-300">
+                    <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                    {combo}連続!
+                  </span>
+                )}
+              </div>
+            </div>
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={taTotalSeconds}
+              aria-valuenow={taRemainingSeconds}
+              aria-label={`残り時間 ${taRemainingSeconds} / ${taTotalSeconds} 秒`}
+              className="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  isTaAlmostOver ? 'bg-red-500' : 'bg-amber-500'
+                }`}
+                style={{ width: `${taProgressPct}%` }}
+              />
+            </div>
+            {taFeedback && (
+              <p
+                key={taFeedback.id}
+                role="status"
+                aria-live="polite"
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                  taFeedback.correct
+                    ? 'bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300'
+                    : 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300'
+                }`}
+              >
+                {taFeedback.correct
+                  ? '○ 正解!'
+                  : `✕ 不正解（正解: ${taFeedback.correctOption}）`}
+              </p>
+            )}
+          </div>
+        )}
 
         {isQuick && currentQuestion && (
           <div className="mb-4">
@@ -963,6 +1467,8 @@ export default function DrillMode({ rand }: DrillModeProps) {
           </>
         )}
       </div>
+      {renderHeatmapSection()}
+      {renderHistorySection()}
     </section>
   );
 }

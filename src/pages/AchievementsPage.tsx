@@ -5,10 +5,13 @@ import { useAccuracy } from '../hooks/useAccuracy';
 import { useUserLevel } from '../hooks/useUserLevel';
 import { useStudyTimer } from '../hooks/useStudyTimer';
 import { useTypingRecords } from '../hooks/useTypingRecords';
+import { useDrillRecords } from '../hooks/useDrillRecords';
 import { useDailyGoal, goalProgressPct, GOAL_PRESETS } from '../hooks/useDailyGoal';
 import { useWeeklyGoal, WEEKLY_GOAL_PRESETS } from '../hooks/useWeeklyGoal';
 import { evaluateAchievements, countUnlocked, type AchievementInput } from '../utils/achievements';
 import { getDailyQuizSummary } from '../utils/dailyQuizStats';
+import { getBestTimeAttackCorrect } from '../utils/drillRecords';
+import { loadDrillStats } from '../utils/drillStats';
 
 function todayString(): string {
   const d = new Date();
@@ -22,6 +25,8 @@ export default function AchievementsPage() {
   const { hasDiagnosed } = useUserLevel();
   const { getTotalTime, getDailyBreakdown, getWeeklyTotal } = useStudyTimer();
   const { record: typingRecord } = useTypingRecords();
+  const { records: drillRecords } = useDrillRecords();
+  const drillStats = loadDrillStats();
   const { goalMinutes, setGoalMinutes } = useDailyGoal();
   const { weeklyGoalMinutes, setWeeklyGoalMinutes } = useWeeklyGoal();
 
@@ -43,6 +48,10 @@ export default function AchievementsPage() {
     dailyQuizStreak,
     typingBestPct: typingRecord.bestPct,
     typingPlays: typingRecord.plays,
+    drillTotalAnswered: drillStats.total.answered,
+    drillBestCombo: drillRecords.bestCombo,
+    drillQuickPerfectCount: drillRecords.quickPerfectCount,
+    drillTimeAttackBestCorrect: getBestTimeAttackCorrect(drillRecords),
   };
 
   const achievements = evaluateAchievements(input);

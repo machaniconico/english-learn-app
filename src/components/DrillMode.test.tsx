@@ -515,4 +515,39 @@ describe('DrillMode', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText('第 3 問')).toBeInTheDocument();
   });
+
+  it('タイムアタック60秒を選択するとスタート待機画面になり、開始後に即次問＆時間切れで結果画面に遷移する', async () => {
+    vi.useFakeTimers();
+    try {
+      render(<DrillMode rand={() => 0} />);
+
+      fireEvent.change(screen.getByLabelText('セッション長'), { target: { value: 'ta-60' } });
+
+      expect(screen.getByRole('heading', { name: 'タイムアタック（60秒）' })).toBeInTheDocument();
+      expect(screen.getByLabelText('タイマー')).toBeDisabled();
+
+      fireEvent.click(screen.getByRole('button', { name: /スタート/ }));
+
+      expect(screen.getByLabelText('タイムアタック残り時間 60秒')).toBeInTheDocument();
+
+      // 回答すると解説待ちなしで即座に次問へ進み、直前の正誤フィードバックが出る
+      const optionButtons = screen
+        .getAllByRole('button')
+        .filter((btn) => btn.hasAttribute('aria-pressed'));
+      fireEvent.click(optionButtons[0]);
+
+      expect(screen.getByText(/正解!|不正解/)).toBeInTheDocument();
+
+      // 60秒経過するとタイムアタック結果画面へ遷移する
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+
+      expect(
+        screen.getByRole('heading', { name: 'タイムアタック結果（60秒）' }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
