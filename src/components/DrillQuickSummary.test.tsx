@@ -82,4 +82,42 @@ describe('DrillQuickSummary', () => {
     expect(screen.getByLabelText('2問中2問正解 100パーセント')).toBeInTheDocument();
     expect(screen.queryByText(/間違えた問題/)).not.toBeInTheDocument();
   });
+
+  it('クリアタイム・最大コンボ・NEW BESTバッジを表示できる', () => {
+    render(
+      <DrillQuickSummary
+        records={records}
+        onRestart={() => {}}
+        onBackToSettings={() => {}}
+        elapsedMs={42_000}
+        maxCombo={3}
+        isNewBest
+        isNewComboBest
+      />,
+    );
+
+    expect(screen.getByText('NEW BEST!')).toBeInTheDocument();
+    expect(screen.getByText('最大コンボ更新!')).toBeInTheDocument();
+    expect(screen.getByText(/クリアタイム 42秒/)).toBeInTheDocument();
+    expect(screen.getByText(/最大コンボ 3連続/)).toBeInTheDocument();
+  });
+
+  it('タイムアタックモード用の見出しと正解数表示に切り替わる', () => {
+    render(
+      <DrillQuickSummary
+        records={records}
+        onRestart={() => {}}
+        onBackToSettings={() => {}}
+        mode="time-attack"
+        timeAttackSeconds={60}
+        maxCombo={2}
+        isNewBest
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'タイムアタック結果（60秒）' })).toBeInTheDocument();
+    expect(screen.getByLabelText('2問正解 3問中 67パーセント')).toBeInTheDocument();
+    expect(screen.getByText('3問回答・67% 正解')).toBeInTheDocument();
+    expect(screen.getByText('NEW BEST!')).toBeInTheDocument();
+  });
 });

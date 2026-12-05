@@ -1,6 +1,25 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import DrillMode from '../components/DrillMode';
 import { useDrillMistakes } from '../hooks/useDrillMistakes';
+import {
+  DRILL_DIFFICULTIES,
+  DRILL_GENRES,
+  type DrillDifficulty,
+  type DrillGenreSelection,
+} from '../utils/drillTypes';
+
+function parseGenreParam(value: string | null): DrillGenreSelection | undefined {
+  if (!value) return undefined;
+  if (value === 'random' || value === 'weak') return value;
+  return DRILL_GENRES.some((g) => g.value === value) ? (value as DrillGenreSelection) : undefined;
+}
+
+function parseDifficultyParam(value: string | null): DrillDifficulty | undefined {
+  if (!value) return undefined;
+  return DRILL_DIFFICULTIES.some((d) => d.value === value)
+    ? (value as DrillDifficulty)
+    : undefined;
+}
 
 /**
  * ドリルモードの薄いページ。
@@ -8,6 +27,9 @@ import { useDrillMistakes } from '../hooks/useDrillMistakes';
  */
 export default function DrillPage() {
   const { pendingCount } = useDrillMistakes();
+  const [searchParams] = useSearchParams();
+  const initialGenre = parseGenreParam(searchParams.get('genre'));
+  const initialDifficulty = parseDifficultyParam(searchParams.get('difficulty'));
 
   return (
     <div className="pb-10">
@@ -36,7 +58,7 @@ export default function DrillPage() {
         </div>
       </div>
 
-      <DrillMode />
+      <DrillMode initialGenre={initialGenre} initialDifficulty={initialDifficulty} />
     </div>
   );
 }

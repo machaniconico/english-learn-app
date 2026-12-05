@@ -27,6 +27,11 @@ const LABEL_MAP: Record<string, string> = {
   theme: 'テーマ設定',
   'user-level': 'レベル診断',
   'weak-points': '苦手分野',
+  'drill-stats': 'ドリル累計統計',
+  'drill-records': 'ドリル自己ベスト・履歴',
+  'drill-mistakes': 'ドリル間違い問題',
+  'drill-prefs': 'ドリル設定',
+  'drill-recent': 'ドリル出題履歴',
 };
 
 export function collectBackup(storage: Storage = localStorage): BackupFile {
