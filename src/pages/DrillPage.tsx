@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import DrillMode from '../components/DrillMode';
 import { useDrillMistakes } from '../hooks/useDrillMistakes';
+import { useActivityTimer } from '../hooks/useActivityTimer';
 import {
   DRILL_DIFFICULTIES,
   DRILL_GENRES,
@@ -27,6 +28,7 @@ function parseDifficultyParam(value: string | null): DrillDifficulty | undefined
  */
 export default function DrillPage() {
   const { pendingCount } = useDrillMistakes();
+  useActivityTimer('drill');
   const [searchParams] = useSearchParams();
   const initialGenre = parseGenreParam(searchParams.get('genre'));
   const initialDifficulty = parseDifficultyParam(searchParams.get('difficulty'));

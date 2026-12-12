@@ -10,9 +10,13 @@ import {
 interface MatchingGameProps {
   items: MatchingItem[];
   title?: string;
+  /** 最後のペアが揃って完了画面に遷移するときに 1 回呼ぶ。 */
+  onComplete?: () => void;
+  /** 「もう一度」で盤面を作り直したときに呼ぶ。 */
+  onPlayAgain?: () => void;
 }
 
-export default function MatchingGame({ items, title }: MatchingGameProps) {
+export default function MatchingGame({ items, title, onComplete, onPlayAgain }: MatchingGameProps) {
   const [cards, setCards] = useState<Card[]>(() => buildCards(items));
   const [selected, setSelected] = useState<string[]>([]);
   const [moves, setMoves] = useState(0);
@@ -77,6 +81,10 @@ export default function MatchingGame({ items, title }: MatchingGameProps) {
         if (first.pairId === second.pairId && first.type !== second.type) {
           // Match found
           setJustMatched([firstId, secondId]);
+          // 判定中は他のペアが揃わないので、クリック時点の cards で完了遷移かを判定できる。
+          const completesGame = cards.every(
+            (c) => c.matched || c.id === firstId || c.id === secondId
+          );
           resolveTimeoutRef.current = setTimeout(() => {
             setCards((prev) =>
               prev.map((c) =>
@@ -87,6 +95,8 @@ export default function MatchingGame({ items, title }: MatchingGameProps) {
             );
             setSelected([]);
             setJustMatched([]);
+            // 完了遷移はこのタイマー内で 1 回だけ起きる(もう一度/アンマウントでは clear される)。
+            if (completesGame) onComplete?.();
           }, 600);
         } else {
           // No match
@@ -98,7 +108,7 @@ export default function MatchingGame({ items, title }: MatchingGameProps) {
         }
       }
     },
-    [cards, selected, showMismatch, isRunning, completed]
+    [cards, selected, showMismatch, isRunning, completed, onComplete]
   );
 
   const handlePlayAgain = useCallback(() => {
@@ -111,7 +121,8 @@ export default function MatchingGame({ items, title }: MatchingGameProps) {
     setShowMismatch(false);
     setJustMatched([]);
     focusIndex.current = 0;
-  }, [items, clearResolveTimeout]);
+    onPlayAgain?.();
+  }, [items, clearResolveTimeout, onPlayAgain]);
 
   // Keyboard navigation
   useEffect(() => {

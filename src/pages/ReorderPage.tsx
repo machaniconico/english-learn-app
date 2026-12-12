@@ -1,6 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
 import { reorderSets } from '../data/toeic/sentence-reorder';
 import SentenceReorder from '../components/SentenceReorder';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useExerciseRecorder, weakPointId } from '../hooks/useExerciseRecorder';
 
 const levelConfig = {
   beginner: {
@@ -22,10 +24,17 @@ const levelConfig = {
 
 export default function ReorderPage() {
   const { setId } = useParams<{ setId: string }>();
+  const set = setId ? reorderSets.find((s) => s.id === setId) : undefined;
+  useActivityTimer('reorder', !!set);
+  const { recordComplete, recordMiss } = useExerciseRecorder({
+    accuracyType: 'reorder',
+    setId: set?.id ?? '',
+    level: set?.level,
+    event: { type: 'quiz_complete', category: 'toeic' },
+  });
 
   // Quiz mode: render the selected set
   if (setId) {
-    const set = reorderSets.find((s) => s.id === setId);
 
     if (!set) {
       return (
@@ -66,7 +75,20 @@ export default function ReorderPage() {
         </div>
 
         {/* Quiz */}
-        <SentenceReorder questions={set.questions} />
+        <SentenceReorder
+          questions={set.questions}
+          onComplete={recordComplete}
+          onMiss={({ question, wrongAnswer, correctAnswer }) =>
+            recordMiss({
+              id: weakPointId('reorder', set.id, question.id),
+              type: 'reorder',
+              // sentence は持たせない: DailyReview の出題面に正解が出てしまうため japanese を提示する
+              question: { id: question.id, words: question.words, japanese: question.japanese },
+              wrongAnswer,
+              correctAnswer,
+            })
+          }
+        />
 
         {/* Back link */}
         <div className="mt-8 text-center pb-6">

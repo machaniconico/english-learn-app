@@ -184,6 +184,18 @@ function saveProgress(data: ProgressData): void {
   }
 }
 
+/**
+ * 学習日(と連続記録)を localStorage 上で直接更新する。React state を持たず、書き込みの直前に
+ * localStorage から読み直すので、別の useProgress インスタンスの古い state を書き戻すことがない。
+ * 同日内の再呼び出しは no-op(冪等)なので、saveQuizScore 等の学習日記録と重なっても壊れない。
+ */
+export function recordStudyDayInStorage(): void {
+  const prev = loadProgress();
+  const today = getToday();
+  const next = applyStudyDate(applyStreakBreak(prev, today), today);
+  if (next !== prev) saveProgress(next);
+}
+
 export function useProgress() {
   const [progress, setProgress] = useState<ProgressData>(loadProgress);
 

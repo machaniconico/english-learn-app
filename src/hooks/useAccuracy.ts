@@ -3,7 +3,7 @@ import { useCallback, useRef } from 'react';
 // --- Types ---
 
 export interface QuizResult {
-  type: 'fill-in-blank' | 'error-correction' | 'part1' | 'part2' | 'dictation' | 'reorder' | 'listening-quiz' | 'reading' | 'daily-quiz' | 'drill';
+  type: 'fill-in-blank' | 'error-correction' | 'part1' | 'part2' | 'part3' | 'part4' | 'dictation' | 'reorder' | 'listening-quiz' | 'reading' | 'daily-quiz' | 'drill';
   setId: string;
   score: number;
   total: number;

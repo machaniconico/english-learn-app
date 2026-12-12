@@ -1,6 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useExerciseRecorder, weakPointId } from '../hooks/useExerciseRecorder';
 import { part1Sets } from '../data/toeic/part1-listening';
-import Part1Listening from '../components/Part1Listening';
+import Part1Listening, { type Part1MissInfo } from '../components/Part1Listening';
 
 const levelConfig = {
   beginner: {
@@ -22,11 +24,26 @@ const levelConfig = {
 
 export default function Part1Page() {
   const { setId } = useParams<{ setId: string }>();
+  const set = setId ? part1Sets.find((s) => s.id === setId) : undefined;
+
+  useActivityTimer('part1', !!set);
+  const { recordComplete, recordMiss } = useExerciseRecorder({
+    accuracyType: 'part1',
+    setId: setId ?? '',
+    level: set?.level,
+    event: { type: 'quiz_complete', category: 'toeic' },
+  });
+  const handleMiss = (m: Part1MissInfo) =>
+    recordMiss({
+      id: weakPointId('part1', setId ?? '', m.question.id ?? m.index),
+      type: 'part1',
+      question: { scenario: m.question.scenario, scenarioEn: m.question.scenarioEn },
+      wrongAnswer: m.wrongAnswer,
+      correctAnswer: m.correctAnswer,
+    });
 
   // Quiz mode: render the selected set
   if (setId) {
-    const set = part1Sets.find((s) => s.id === setId);
-
     if (!set) {
       return (
         <div className="text-center py-20">
@@ -66,7 +83,7 @@ export default function Part1Page() {
         </div>
 
         {/* Quiz */}
-        <Part1Listening questions={set.questions} />
+        <Part1Listening questions={set.questions} onComplete={recordComplete} onMiss={handleMiss} />
 
         {/* Back link */}
         <div className="mt-8 text-center pb-6">

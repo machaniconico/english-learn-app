@@ -2,13 +2,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Part3Question } from '../data/types';
 import { percentage, scoreBarColor, scoreEmoji } from '../utils/quizScoreDisplay';
 
+export interface Part3MissInfo {
+  /** 会話 / トークの id */
+  id: string;
+  /** 会話 / トーク内の設問 index */
+  questionIndex: number;
+  question: string;
+  wrongAnswer: string;
+  correctAnswer: string;
+}
+
 interface ConversationListeningProps {
   conversations: Part3Question[];
+  onComplete?: (result: { correct: number; total: number }) => void;
+  onMiss?: (miss: Part3MissInfo) => void;
 }
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
 
-export default function ConversationListening({ conversations }: ConversationListeningProps) {
+export default function ConversationListening({ conversations, onComplete, onMiss }: ConversationListeningProps) {
   const [convIndex, setConvIndex] = useState(0);
   const [qIndex, setQIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -116,6 +128,15 @@ export default function ConversationListening({ conversations }: ConversationLis
     setSelectedIndex(index);
     setAnswered(true);
     setResults((prev) => [...prev, isCorrect]);
+    if (!isCorrect) {
+      onMiss?.({
+        id: current.id,
+        questionIndex: qIndex,
+        question: currentQ.question,
+        wrongAnswer: currentQ.options[index],
+        correctAnswer: currentQ.options[currentQ.correctIndex],
+      });
+    }
   };
 
   const handleNext = () => {
@@ -136,6 +157,7 @@ export default function ConversationListening({ conversations }: ConversationLis
     const nextConv = convIndex + 1;
     if (nextConv >= conversations.length) {
       setFinished(true);
+      onComplete?.({ correct: correctCount, total: results.length });
     } else {
       setConvIndex(nextConv);
       setQIndex(0);

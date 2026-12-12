@@ -5,10 +5,22 @@ import { shuffleArray } from '../utils/array';
 import { pickDistractors } from '../utils/listeningQuiz';
 import { percentage, scoreBarColor, scoreEmoji } from '../utils/quizScoreDisplay';
 
+export interface ListeningQuizMiss {
+  item: PhraseItem;
+  /** 出題順の 0 始まり index */
+  questionIndex: number;
+  wrongAnswer: string;
+  correctAnswer: string;
+}
+
 interface ListeningQuizProps {
   items: PhraseItem[];
   /** 同レッスンに同形式の誤答が足りないときの補充元(例: 同セクションの全項目)。 */
   fallbackItems?: PhraseItem[];
+  /** 最終問題の後に結果画面へ遷移したとき 1 回呼ぶ(Try Again 後の再完了でも再度呼ぶ)。 */
+  onComplete?: (result: { correct: number; total: number }) => void;
+  /** 誤答した瞬間に呼ぶ。 */
+  onMiss?: (miss: ListeningQuizMiss) => void;
 }
 
 interface QuizState {
@@ -27,7 +39,7 @@ function buildQuestionPool(items: PhraseItem[]): PhraseItem[] {
   return shuffleArray(items).slice(0, TOTAL_QUESTIONS);
 }
 
-export default function ListeningQuiz({ items, fallbackItems }: ListeningQuizProps) {
+export default function ListeningQuiz({ items, fallbackItems, onComplete, onMiss }: ListeningQuizProps) {
   // 出題内容が変わったらセッションを作り直す。配列の参照だけが変わった場合は進行を保つ。
   const itemsKey = useMemo(
     () => JSON.stringify(items.map((item) => [item.id, item.english, item.japanese])),
@@ -42,10 +54,18 @@ export default function ListeningQuiz({ items, fallbackItems }: ListeningQuizPro
     );
   }
 
-  return <ListeningQuizSession key={itemsKey} items={items} fallbackItems={fallbackItems} />;
+  return (
+    <ListeningQuizSession
+      key={itemsKey}
+      items={items}
+      fallbackItems={fallbackItems}
+      onComplete={onComplete}
+      onMiss={onMiss}
+    />
+  );
 }
 
-function ListeningQuizSession({ items, fallbackItems }: ListeningQuizProps) {
+function ListeningQuizSession({ items, fallbackItems, onComplete, onMiss }: ListeningQuizProps) {
   const { speak, stop, speaking } = useSpeechSynthesis();
 
   const [questionPool, setQuestionPool] = useState(() => buildQuestionPool(items));
@@ -104,6 +124,14 @@ function ListeningQuizSession({ items, fallbackItems }: ListeningQuizProps) {
   const handleSelect = (index: number) => {
     if (state.answered) return;
     const isCorrect = index === state.correctOptionIndex;
+    if (!isCorrect) {
+      onMiss?.({
+        item: state.correctItem,
+        questionIndex: state.questionIndex,
+        wrongAnswer: state.options[index],
+        correctAnswer: state.correctItem.japanese,
+      });
+    }
     setState((prev) => ({
       ...prev,
       selectedIndex: index,
@@ -115,6 +143,9 @@ function ListeningQuizSession({ items, fallbackItems }: ListeningQuizProps) {
   const handleNext = () => {
     const nextIndex = state.questionIndex + 1;
     if (nextIndex >= totalQuestions) {
+      if (finished) return;
+      // 完了遷移はこのハンドラだけで起きるので、ここで 1 回だけ結果を通知する。
+      onComplete?.({ correct: state.results.filter(Boolean).length, total: totalQuestions });
       setFinished(true);
     } else {
       initQuestion(nextIndex);

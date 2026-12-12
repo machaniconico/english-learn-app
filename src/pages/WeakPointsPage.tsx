@@ -21,6 +21,10 @@ const TYPE_LABELS: Record<WeakPoint['type'], string> = {
   part2: 'Part 2 応答問題',
   dictation: 'ディクテーション',
   reorder: '語順クイズ',
+  'listening-quiz': 'リスニングクイズ',
+  reading: '長文読解',
+  part3: 'Part 3 会話問題',
+  part4: 'Part 4 説明文問題',
 };
 
 const TYPE_ICONS: Record<WeakPoint['type'], string> = {
@@ -30,6 +34,10 @@ const TYPE_ICONS: Record<WeakPoint['type'], string> = {
   part2: '\u{1F3A4}',
   dictation: '\u{270D}',
   reorder: '\u{1F500}',
+  'listening-quiz': '\u{1F3A7}',
+  reading: '\u{1F4D6}',
+  part3: '\u{1F4AC}',
+  part4: '\u{1F4E2}',
 };
 
 type FilterType = 'all' | WeakPoint['type'];

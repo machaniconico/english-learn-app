@@ -3,6 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { readingPassages } from '../data/toeic/reading-passages';
 import ReadingComprehension from '../components/ReadingComprehension';
 import { estimateReadingMinutes } from '../utils/readingTime';
+import { useProgress } from '../hooks/useProgress';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useExerciseRecorder, weakPointId } from '../hooks/useExerciseRecorder';
 
 const levelConfig = {
   beginner: {
@@ -46,10 +49,19 @@ const tabs: { key: LevelFilter; label: string }[] = [
 export default function ReadingPracticePage() {
   const { passageId } = useParams<{ passageId: string }>();
   const [filter, setFilter] = useState<LevelFilter>('all');
+  const passage = passageId ? readingPassages.find((p) => p.id === passageId) : undefined;
+  const { saveReadingScore } = useProgress();
+  useActivityTimer('reading', !!passage);
+  const { recordComplete, recordMiss } = useExerciseRecorder({
+    accuracyType: 'reading',
+    setId: passage?.id ?? '',
+    level: passage?.level,
+    event: { type: 'quiz_complete', category: 'toeic' },
+    saveScore: (pct) => passage && saveReadingScore(passage.id, pct),
+  });
 
   // Single passage view
   if (passageId) {
-    const passage = readingPassages.find((p) => p.id === passageId);
 
     if (!passage) {
       return (
@@ -97,7 +109,19 @@ export default function ReadingPracticePage() {
         </div>
 
         {/* Reading Comprehension */}
-        <ReadingComprehension passage={passage} />
+        <ReadingComprehension
+          passage={passage}
+          onComplete={recordComplete}
+          onMiss={({ question, wrongAnswer, correctAnswer }) =>
+            recordMiss({
+              id: weakPointId('reading', passage.id, question.id),
+              type: 'reading',
+              question,
+              wrongAnswer,
+              correctAnswer,
+            })
+          }
+        />
 
         {/* Back link */}
         <div className="mt-8 text-center pb-6">

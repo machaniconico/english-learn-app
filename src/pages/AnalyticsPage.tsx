@@ -13,6 +13,7 @@ const TYPE_LABELS: Record<string, string> = {
   flashcard_complete: 'フラッシュカード',
   dictation_complete: 'ディクテーション',
   daily_challenge: 'デイリーチャレンジ',
+  matching_complete: 'マッチング',
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -28,6 +29,8 @@ const QUIZ_TYPE_LABELS: Record<string, string> = {
   'error-correction': '誤り訂正',
   'part1': 'Part 1',
   'part2': 'Part 2',
+  'part3': 'Part 3',
+  'part4': 'Part 4',
   'dictation': 'ディクテーション',
   'reorder': '語順',
   'listening-quiz': 'リスニング',

@@ -5,6 +5,10 @@ import { shouldIgnoreQuizKey } from '../utils/drillShortcuts';
 
 interface ErrorCorrectionProps {
   questions: ErrorCorrectionQuestion[];
+  /** 全問回答後に結果画面へ遷移した時に 1 回呼ばれる */
+  onComplete?: (r: { correct: number; total: number }) => void;
+  /** 誤答の判定時に呼ばれる */
+  onMiss?: (m: { question: ErrorCorrectionQuestion; index: number; wrongAnswer: string; correctAnswer: string }) => void;
 }
 
 interface QuizState {
@@ -16,7 +20,7 @@ interface QuizState {
 
 const SEGMENT_LABELS = ['A', 'B', 'C', 'D'] as const;
 
-export default function ErrorCorrection({ questions }: ErrorCorrectionProps) {
+export default function ErrorCorrection({ questions, onComplete, onMiss }: ErrorCorrectionProps) {
   const [state, setState] = useState<QuizState>({
     currentIndex: 0,
     selectedIndex: null,
@@ -32,6 +36,14 @@ export default function ErrorCorrection({ questions }: ErrorCorrectionProps) {
     (index: number) => {
       if (state.answered) return;
       const isCorrect = index === currentQuestion.errorIndex;
+      if (!isCorrect) {
+        onMiss?.({
+          question: currentQuestion,
+          index: state.currentIndex,
+          wrongAnswer: currentQuestion.segments[index],
+          correctAnswer: currentQuestion.correction,
+        });
+      }
       setState((prev) => ({
         ...prev,
         selectedIndex: index,
@@ -42,13 +54,14 @@ export default function ErrorCorrection({ questions }: ErrorCorrectionProps) {
         ],
       }));
     },
-    [state.answered, currentQuestion]
+    [state.answered, state.currentIndex, currentQuestion, onMiss]
   );
 
   const handleNext = useCallback(() => {
     const nextIndex = state.currentIndex + 1;
     if (nextIndex >= questions.length) {
       setFinished(true);
+      onComplete?.({ correct: state.results.filter((r) => r.correct).length, total: questions.length });
     } else {
       setState((prev) => ({
         ...prev,
@@ -57,7 +70,7 @@ export default function ErrorCorrection({ questions }: ErrorCorrectionProps) {
         answered: false,
       }));
     }
-  }, [state.currentIndex, questions.length]);
+  }, [state.currentIndex, state.results, questions.length, onComplete]);
 
   const handleRestart = useCallback(() => {
     setFinished(false);

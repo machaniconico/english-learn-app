@@ -1,5 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
 import { useSection } from '../hooks/useSection';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useProgress } from '../hooks/useProgress';
+import { useAnalytics } from '../hooks/useAnalytics';
 import ContentLoading from '../components/ContentLoading';
 import Flashcard from '../components/Flashcard';
 
@@ -11,13 +14,15 @@ export default function FlashcardPage() {
   }>();
 
   const section = useSection(sectionId);
+  const { markFlashcardCompleted } = useProgress();
+  const { logEvent } = useAnalytics();
+  const category = section?.categories.find((c) => c.id === categoryId);
+  const lesson = category?.lessons.find((l) => l.id === lessonId);
+  useActivityTimer('flashcard', !!lesson);
 
   if (section === undefined) {
     return <ContentLoading />;
   }
-
-  const category = section?.categories.find((c) => c.id === categoryId);
-  const lesson = category?.lessons.find((l) => l.id === lessonId);
 
   if (!section || !category || !lesson) {
     return (
@@ -35,6 +40,13 @@ export default function FlashcardPage() {
   }
 
   const lessonPath = `/section/${sectionId}/${categoryId}/${lessonId}`;
+  const resolvedLessonId = lesson.id;
+
+  // 採点が無いので score は付けない。
+  function handleComplete() {
+    markFlashcardCompleted(resolvedLessonId);
+    logEvent({ type: 'flashcard_complete', category: sectionId, lessonId: resolvedLessonId });
+  }
 
   return (
     <div>
@@ -60,7 +72,7 @@ export default function FlashcardPage() {
       </div>
 
       {/* Flashcard component */}
-      <Flashcard items={lesson.items} />
+      <Flashcard items={lesson.items} onComplete={handleComplete} />
 
       {/* Back to lesson */}
       <div className="mt-8 text-center pb-6">

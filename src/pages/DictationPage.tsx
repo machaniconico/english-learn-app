@@ -1,6 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
 import { dictationSets } from '../data/toeic/dictation';
 import Dictation from '../components/Dictation';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useExerciseRecorder, weakPointId } from '../hooks/useExerciseRecorder';
 
 const levelConfig = {
   beginner: {
@@ -22,10 +24,17 @@ const levelConfig = {
 
 export default function DictationPage() {
   const { setId } = useParams<{ setId: string }>();
+  const set = setId ? dictationSets.find((s) => s.id === setId) : undefined;
+  useActivityTimer('dictation', !!set);
+  const { recordComplete, recordMiss } = useExerciseRecorder({
+    accuracyType: 'dictation',
+    setId: set?.id ?? '',
+    level: set?.level,
+    event: { type: 'dictation_complete', category: 'toeic' },
+  });
 
   // Practice mode: render the selected set
   if (setId) {
-    const set = dictationSets.find((s) => s.id === setId);
 
     if (!set) {
       return (
@@ -66,7 +75,20 @@ export default function DictationPage() {
         </div>
 
         {/* Dictation */}
-        <Dictation items={set.items} />
+        <Dictation
+          items={set.items}
+          onComplete={recordComplete}
+          onMiss={({ item, wrongAnswer, correctAnswer }) =>
+            recordMiss({
+              id: weakPointId('dictation', set.id, item.id),
+              type: 'dictation',
+              // DailyReview はディクテーション弱点を sentence の音声で出題する
+              question: { id: item.id, sentence: item.sentence, japanese: item.japanese },
+              wrongAnswer,
+              correctAnswer,
+            })
+          }
+        />
 
         {/* Back link */}
         <div className="mt-8 text-center pb-6">

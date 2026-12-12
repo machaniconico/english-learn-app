@@ -3,13 +3,22 @@ import type { Part2Question } from '../data/types';
 import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { percentage as scorePercentage, scoreEmoji } from '../utils/quizScoreDisplay';
 
+export interface Part2MissInfo {
+  question: Part2Question;
+  index: number;
+  wrongAnswer: string;
+  correctAnswer: string;
+}
+
 interface Part2ListeningProps {
   questions: Part2Question[];
+  onComplete?: (result: { correct: number; total: number }) => void;
+  onMiss?: (miss: Part2MissInfo) => void;
 }
 
 const LABELS = ['A', 'B', 'C'] as const;
 
-export default function Part2Listening({ questions }: Part2ListeningProps) {
+export default function Part2Listening({ questions, onComplete, onMiss }: Part2ListeningProps) {
   const { speak, stop, speaking, rate, setRate } = useSpeechSynthesis();
 
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -86,12 +95,21 @@ export default function Part2Listening({ questions }: Part2ListeningProps) {
     setSelectedIndex(index);
     setAnswered(true);
     setResults((prev) => [...prev, isCorrect]);
+    if (!isCorrect) {
+      onMiss?.({
+        question: current,
+        index: currentIndex,
+        wrongAnswer: current.responses[index],
+        correctAnswer: current.responses[current.correctIndex],
+      });
+    }
   };
 
   const handleNext = () => {
     stopAll();
     if (currentIndex + 1 >= questions.length) {
       setFinished(true);
+      onComplete?.({ correct: correctCount, total: results.length });
     } else {
       setCurrentIndex((prev) => prev + 1);
       setSelectedIndex(null);

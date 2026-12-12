@@ -7,9 +7,13 @@ import { shouldIgnoreQuizKey } from '../utils/drillShortcuts';
 
 interface SentenceReorderProps {
   questions: ReorderQuestion[];
+  /** 全問回答後に結果画面へ遷移した時に 1 回呼ばれる (retry で差し替えられた最終結果で集計) */
+  onComplete?: (r: { correct: number; total: number }) => void;
+  /** 誤答の判定時に呼ばれる (後で retry して正解しても通知済み) */
+  onMiss?: (m: { question: ReorderQuestion; index: number; wrongAnswer: string; correctAnswer: string }) => void;
 }
 
-export default function SentenceReorder({ questions }: SentenceReorderProps) {
+export default function SentenceReorder({ questions, onComplete, onMiss }: SentenceReorderProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   // pool と answer は語の移動で同時に変わるため 1 つの state にまとめ、純粋な updater で更新する
   // (updater 内で別 setState を呼ぶと StrictMode の二重実行で語が二重追加される)。
@@ -99,6 +103,12 @@ export default function SentenceReorder({ questions }: SentenceReorderProps) {
     setIsCorrect(correct);
 
     if (!correct) {
+      onMiss?.({
+        question: currentQuestion,
+        index: currentIndex,
+        wrongAnswer: answer.join(' '),
+        correctAnswer: currentQuestion.words.join(' '),
+      });
       setShaking(true);
       setTimeout(() => setShaking(false), 600);
     }
@@ -108,16 +118,17 @@ export default function SentenceReorder({ questions }: SentenceReorderProps) {
       ...prev.filter((r) => r.index !== currentIndex),
       { index: currentIndex, question: currentQuestion, correct },
     ]);
-  }, [answer, currentQuestion, currentIndex]);
+  }, [answer, currentQuestion, currentIndex, onMiss]);
 
   const handleNext = useCallback(() => {
     const nextIndex = currentIndex + 1;
     if (nextIndex >= questions.length) {
       setFinished(true);
+      onComplete?.({ correct: results.filter((r) => r.correct).length, total: questions.length });
     } else {
       setCurrentIndex(nextIndex);
     }
-  }, [currentIndex, questions.length]);
+  }, [currentIndex, questions.length, results, onComplete]);
 
   const handleRetry = useCallback(() => {
     initQuestion(currentIndex);

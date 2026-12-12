@@ -3,6 +3,7 @@ import { Flame, Grid3x3, History, Play, Timer, Trophy } from 'lucide-react';
 import DrillHeatmap from './DrillHeatmap';
 import DrillQuickSummary, { type DrillAnswerRecord } from './DrillQuickSummary';
 import { useAccuracy } from '../hooks/useAccuracy';
+import { useAnalytics } from '../hooks/useAnalytics';
 import { useDrillMistakes } from '../hooks/useDrillMistakes';
 import { useDrillRecords } from '../hooks/useDrillRecords';
 import { useProgress } from '../hooks/useProgress';
@@ -176,6 +177,14 @@ interface DrillModeProps {
   initialDifficulty?: DrillDifficulty;
 }
 
+// analytics の category は section id で集計される。ジャンルが section id のときだけ付ける
+// (現状の DrillGenre はどれも section id ではないので、実質 category は省略される)。
+const SECTION_IDS: readonly string[] = ['phrases', 'vocabulary', 'idioms', 'grammar', 'toeic'];
+
+function analyticsCategory(selection: DrillGenreSelection): { category?: string } {
+  return SECTION_IDS.includes(selection) ? { category: selection } : {};
+}
+
 const RANDOM_GENRE_LABEL = 'ランダム';
 const WEAK_GENRE_LABEL = '苦手優先';
 
@@ -233,6 +242,7 @@ export default function DrillMode({
     resolvedInitialGenre,
   ]);
   const { logResult } = useAccuracy();
+  const { logEvent } = useAnalytics();
   const { recordStudyDay } = useProgress();
   const { speak, speaking } = useSpeechSynthesis();
   const { addMistake: recordMistake } = useDrillMistakes();
@@ -433,6 +443,7 @@ export default function DrillMode({
         total: finalSession.answered,
         correct: finalSession.correct,
       });
+      logEvent({ type: 'quiz_complete', score: rate, ...analyticsCategory(genreSelection) });
     }
 
     const recordResult =
@@ -460,7 +471,7 @@ export default function DrillMode({
       timeAttackSeconds: taSeconds === 60 || taSeconds === 120 ? taSeconds : undefined,
     });
     setPhase('quick-summary');
-  }, [difficulty, genreSelection, logResult, recordDrillHistory, sessionLength]);
+  }, [difficulty, genreSelection, logEvent, logResult, recordDrillHistory, sessionLength]);
 
   const completeCurrentQuestion = useCallback(
     (correct: boolean, optionIndex: number | null) => {
@@ -610,6 +621,7 @@ export default function DrillMode({
         total: session.answered,
         correct: session.correct,
       });
+      logEvent({ type: 'quiz_complete', score: sessionRate, ...analyticsCategory(genreSelection) });
     }
     const recordResult =
       session.answered > 0
@@ -634,7 +646,7 @@ export default function DrillMode({
       mode: 'quick',
     });
     setPhase('quick-summary');
-  }, [difficulty, genreSelection, logResult, recordDrillHistory, session, sessionLength, sessionRate]);
+  }, [difficulty, genreSelection, logEvent, logResult, recordDrillHistory, session, sessionLength, sessionRate]);
 
   const handleNext = useCallback(() => {
     if (!answered) return;
@@ -721,9 +733,10 @@ export default function DrillMode({
         total: session.answered,
         correct: session.correct,
       });
+      logEvent({ type: 'quiz_complete', score: sessionRate, ...analyticsCategory(genreSelection) });
     }
     setPhase('summary');
-  }, [finishTimeAttack, isTimeAttack, logResult, session, sessionRate, updateBestCombo]);
+  }, [finishTimeAttack, genreSelection, isTimeAttack, logEvent, logResult, session, sessionRate, updateBestCombo]);
 
   // セッションのカウンタ・コンボ・記録をリセットし、新しい問題から出題フェーズを開始する。
   const beginSession = useCallback(

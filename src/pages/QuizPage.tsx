@@ -1,8 +1,11 @@
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import ListeningQuiz from '../components/ListeningQuiz';
+import ListeningQuiz, { type ListeningQuizMiss } from '../components/ListeningQuiz';
 import ContentLoading from '../components/ContentLoading';
 import { useSection } from '../hooks/useSection';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useProgress } from '../hooks/useProgress';
+import { useExerciseRecorder, weakPointId } from '../hooks/useExerciseRecorder';
 import { isDrillablePhraseSource } from '../utils/drillablePhrases';
 
 export default function QuizPage() {
@@ -23,12 +26,35 @@ export default function QuizPage() {
     [section],
   );
 
+  const category = section?.categories.find((c) => c.id === categoryId);
+  const lesson = category?.lessons.find((l) => l.id === lessonId);
+  const recordSetId = lesson?.id ?? '';
+
+  // クイズが実際に遊べる時だけ計測する(対象外・未検出の画面では動かさない)。
+  const canQuiz =
+    !!section && !!category && !!lesson && isDrillablePhraseSource(section.id, category.id) && lesson.items.length > 0;
+  useActivityTimer('listening', canQuiz);
+  const { saveQuizScore } = useProgress();
+  const { recordComplete, recordMiss } = useExerciseRecorder({
+    accuracyType: 'listening-quiz',
+    setId: recordSetId,
+    event: { type: 'quiz_complete', category: sectionId, lessonId: lesson?.id },
+    saveScore: (pct) => saveQuizScore(recordSetId, pct),
+  });
+
+  function handleMiss({ item, questionIndex, wrongAnswer, correctAnswer }: ListeningQuizMiss) {
+    recordMiss({
+      id: weakPointId('listening-quiz', recordSetId, item.id || questionIndex),
+      type: 'listening-quiz',
+      question: { question: item.english, english: item.english, japanese: item.japanese },
+      wrongAnswer,
+      correctAnswer,
+    });
+  }
+
   if (section === undefined) {
     return <ContentLoading />;
   }
-
-  const category = section?.categories.find((c) => c.id === categoryId);
-  const lesson = category?.lessons.find((l) => l.id === lessonId);
 
   if (!section || !category || !lesson) {
     return (
@@ -91,6 +117,8 @@ export default function QuizPage() {
       <ListeningQuiz
         items={lesson.items}
         fallbackItems={sectionItems}
+        onComplete={recordComplete}
+        onMiss={handleMiss}
       />
 
       {/* Back to lesson */}

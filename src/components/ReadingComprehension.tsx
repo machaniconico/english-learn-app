@@ -7,6 +7,10 @@ import { shouldIgnoreQuizKey } from '../utils/drillShortcuts';
 
 interface ReadingComprehensionProps {
   passage: ReadingPassage;
+  /** 全問回答後に結果画面へ遷移した時に 1 回呼ばれる */
+  onComplete?: (r: { correct: number; total: number }) => void;
+  /** 誤答の判定時に呼ばれる */
+  onMiss?: (m: { question: ReadingQuestion; index: number; wrongAnswer: string; correctAnswer: string }) => void;
 }
 
 interface QuizState {
@@ -18,7 +22,7 @@ interface QuizState {
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
 
-export default function ReadingComprehension({ passage }: ReadingComprehensionProps) {
+export default function ReadingComprehension({ passage, onComplete, onMiss }: ReadingComprehensionProps) {
   const [state, setState] = useState<QuizState>({
     currentIndex: 0,
     selectedIndex: null,
@@ -35,6 +39,14 @@ export default function ReadingComprehension({ passage }: ReadingComprehensionPr
     (index: number) => {
       if (state.answered) return;
       const isCorrect = index === currentQuestion.correctIndex;
+      if (!isCorrect) {
+        onMiss?.({
+          question: currentQuestion,
+          index: state.currentIndex,
+          wrongAnswer: currentQuestion.options[index],
+          correctAnswer: currentQuestion.options[currentQuestion.correctIndex],
+        });
+      }
       setState((prev) => ({
         ...prev,
         selectedIndex: index,
@@ -45,13 +57,14 @@ export default function ReadingComprehension({ passage }: ReadingComprehensionPr
         ],
       }));
     },
-    [state.answered, currentQuestion]
+    [state.answered, state.currentIndex, currentQuestion, onMiss]
   );
 
   const handleNext = useCallback(() => {
     const nextIndex = state.currentIndex + 1;
     if (nextIndex >= passage.questions.length) {
       setFinished(true);
+      onComplete?.({ correct: state.results.filter((r) => r.correct).length, total: passage.questions.length });
     } else {
       setState((prev) => ({
         ...prev,
@@ -60,7 +73,7 @@ export default function ReadingComprehension({ passage }: ReadingComprehensionPr
         answered: false,
       }));
     }
-  }, [state.currentIndex, passage.questions.length]);
+  }, [state.currentIndex, state.results, passage.questions.length, onComplete]);
 
   const handleRestart = useCallback(() => {
     setFinished(false);

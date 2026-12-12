@@ -4,8 +4,17 @@ import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { percentage, scoreBarColor } from '../utils/quizScoreDisplay';
 import { shouldIgnoreQuizKey } from '../utils/drillShortcuts';
 
+export interface Part1MissInfo {
+  question: Part1Question;
+  index: number;
+  wrongAnswer: string;
+  correctAnswer: string;
+}
+
 interface Part1ListeningProps {
   questions: Part1Question[];
+  onComplete?: (result: { correct: number; total: number }) => void;
+  onMiss?: (miss: Part1MissInfo) => void;
 }
 
 interface QuizState {
@@ -60,7 +69,7 @@ function getSceneEmoji(scenario: string): string {
   return '\u{1F4F7}';
 }
 
-export default function Part1Listening({ questions }: Part1ListeningProps) {
+export default function Part1Listening({ questions, onComplete, onMiss }: Part1ListeningProps) {
   const { speak, stop, rate, setRate } = useSpeechSynthesis();
   const [state, setState] = useState<QuizState>({
     currentIndex: 0,
@@ -72,6 +81,21 @@ export default function Part1Listening({ questions }: Part1ListeningProps) {
   const [playingAll, setPlayingAll] = useState(false);
   const [playingIndex, setPlayingIndex] = useState<number | null>(null);
   const playAllRef = useRef(false);
+  // Play All の選択肢間をつなぐ 600ms タイマーと再生世代。停止・問題切替・アンマウントで
+  // タイマーを解除し世代を進めるので、古い連鎖が次の選択肢を再生することはない。
+  const playAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const playAllGenRef = useRef(0);
+
+  const cancelPlayAllChain = useCallback(() => {
+    playAllRef.current = false;
+    playAllGenRef.current += 1;
+    if (playAllTimerRef.current !== null) {
+      clearTimeout(playAllTimerRef.current);
+      playAllTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => cancelPlayAllChain, [cancelPlayAllChain]);
 
   const currentQuestion = questions[state.currentIndex];
   const correctCount = state.results.filter((r) => r.correct).length;
@@ -94,15 +118,19 @@ export default function Part1Listening({ questions }: Part1ListeningProps) {
       stop();
       setPlayingAll(false);
       setPlayingIndex(null);
-      playAllRef.current = false;
+      cancelPlayAllChain();
       return;
     }
 
+    cancelPlayAllChain();
     setPlayingAll(true);
     playAllRef.current = true;
+    const gen = playAllGenRef.current;
     let idx = 0;
 
     const playNext = () => {
+      playAllTimerRef.current = null;
+      if (gen !== playAllGenRef.current) return;
       if (!playAllRef.current || idx >= 4) {
         setPlayingAll(false);
         setPlayingIndex(null);
@@ -115,13 +143,13 @@ export default function Part1Listening({ questions }: Part1ListeningProps) {
       const label = OPTION_LABELS[currentIdx];
       const text = `${label}. ${currentQuestion.options[currentIdx]}`;
       speak(text, () => {
-        if (!playAllRef.current) return;
-        setTimeout(playNext, 600);
+        if (!playAllRef.current || gen !== playAllGenRef.current) return;
+        playAllTimerRef.current = setTimeout(playNext, 600);
       });
     };
 
     playNext();
-  }, [playingAll, currentQuestion, speak, stop]);
+  }, [playingAll, currentQuestion, speak, stop, cancelPlayAllChain]);
 
   const handleSelect = useCallback(
     (index: number) => {
@@ -129,9 +157,17 @@ export default function Part1Listening({ questions }: Part1ListeningProps) {
       stop();
       setPlayingAll(false);
       setPlayingIndex(null);
-      playAllRef.current = false;
+      cancelPlayAllChain();
 
       const isCorrect = index === currentQuestion.correctIndex;
+      if (!isCorrect) {
+        onMiss?.({
+          question: currentQuestion,
+          index: state.currentIndex,
+          wrongAnswer: currentQuestion.options[index],
+          correctAnswer: currentQuestion.options[currentQuestion.correctIndex],
+        });
+      }
       setState((prev) => ({
         ...prev,
         selectedIndex: index,
@@ -142,18 +178,19 @@ export default function Part1Listening({ questions }: Part1ListeningProps) {
         ],
       }));
     },
-    [state.answered, currentQuestion, stop]
+    [state.answered, state.currentIndex, currentQuestion, stop, onMiss, cancelPlayAllChain]
   );
 
   const handleNext = useCallback(() => {
     stop();
     setPlayingAll(false);
     setPlayingIndex(null);
-    playAllRef.current = false;
+    cancelPlayAllChain();
 
     const nextIndex = state.currentIndex + 1;
     if (nextIndex >= questions.length) {
       setFinished(true);
+      onComplete?.({ correct: correctCount, total: state.results.length });
     } else {
       setState((prev) => ({
         ...prev,
@@ -162,21 +199,21 @@ export default function Part1Listening({ questions }: Part1ListeningProps) {
         answered: false,
       }));
     }
-  }, [state.currentIndex, questions.length, stop]);
+  }, [state.currentIndex, state.results.length, correctCount, questions.length, stop, onComplete, cancelPlayAllChain]);
 
   const handleRestart = useCallback(() => {
     stop();
     setFinished(false);
     setPlayingAll(false);
     setPlayingIndex(null);
-    playAllRef.current = false;
+    cancelPlayAllChain();
     setState({
       currentIndex: 0,
       selectedIndex: null,
       answered: false,
       results: [],
     });
-  }, [stop]);
+  }, [stop, cancelPlayAllChain]);
 
   // Keyboard support
   useEffect(() => {

@@ -1,5 +1,8 @@
+import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useSection, useAllSections } from '../hooks/useSection';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useAnalytics } from '../hooks/useAnalytics';
 import ContentLoading from '../components/ContentLoading';
 import MatchingGame from '../components/MatchingGame';
 import { isDrillablePhraseSource } from '../utils/drillablePhrases';
@@ -12,12 +15,22 @@ function Play({
   categoryId: string;
 }) {
   const section = useSection(sectionId);
+  const category = section?.categories.find((c) => c.id === categoryId);
+  // マッチングのタイマーはプレイ中だけ動かす(完了で停止、もう一度で再開)。
+  const [completed, setCompleted] = useState(false);
+  const { logEvent } = useAnalytics();
+  const playable = !!section && !!category && isDrillablePhraseSource(section.id, category.id);
+  useActivityTimer('matching', playable && !completed);
+
+  const handleComplete = useCallback(() => {
+    setCompleted(true);
+    logEvent({ type: 'matching_complete', category: sectionId });
+  }, [logEvent, sectionId]);
+  const handlePlayAgain = useCallback(() => setCompleted(false), []);
 
   if (section === undefined) {
     return <ContentLoading />;
   }
-
-  const category = section?.categories.find((c) => c.id === categoryId);
 
   if (!section || !category) {
     return (
@@ -103,6 +116,8 @@ function Play({
       <MatchingGame
         items={allItems}
         title={`${category.icon} ${category.titleJa}`}
+        onComplete={handleComplete}
+        onPlayAgain={handlePlayAgain}
       />
 
       <div className="mt-8 text-center pb-6">

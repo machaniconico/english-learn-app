@@ -3,7 +3,8 @@ import { useCallback, useRef } from 'react';
 // --- Types ---
 
 export interface LearningEvent {
-  type: 'lesson_view' | 'quiz_complete' | 'flashcard_complete' | 'dictation_complete' | 'daily_challenge';
+  type: 'lesson_view' | 'quiz_complete' | 'flashcard_complete' | 'dictation_complete' | 'daily_challenge' | 'matching_complete';
+  lessonId?: string;
   score?: number;
   category?: string;
   timestamp: number;

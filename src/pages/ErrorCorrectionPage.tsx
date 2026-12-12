@@ -1,6 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
 import { errorCorrectionSets } from '../data/toeic/error-correction';
 import ErrorCorrection from '../components/ErrorCorrection';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useExerciseRecorder, weakPointId } from '../hooks/useExerciseRecorder';
 
 const levelConfig = {
   beginner: {
@@ -25,10 +27,17 @@ const levelConfig = {
 
 export default function ErrorCorrectionPage() {
   const { setId } = useParams<{ setId: string }>();
+  const set = setId ? errorCorrectionSets.find((s) => s.id === setId) : undefined;
+  useActivityTimer('error-correction', !!set);
+  const { recordComplete, recordMiss } = useExerciseRecorder({
+    accuracyType: 'error-correction',
+    setId: set?.id ?? '',
+    level: set?.level,
+    event: { type: 'quiz_complete', category: 'toeic' },
+  });
 
   // Quiz mode: render the selected set
   if (setId) {
-    const set = errorCorrectionSets.find((s) => s.id === setId);
 
     if (!set) {
       return (
@@ -69,7 +78,19 @@ export default function ErrorCorrectionPage() {
         </div>
 
         {/* Quiz */}
-        <ErrorCorrection questions={set.questions} />
+        <ErrorCorrection
+          questions={set.questions}
+          onComplete={recordComplete}
+          onMiss={({ question, wrongAnswer, correctAnswer }) =>
+            recordMiss({
+              id: weakPointId('error-correction', set.id, question.id),
+              type: 'error-correction',
+              question,
+              wrongAnswer,
+              correctAnswer,
+            })
+          }
+        />
 
         {/* Back link */}
         <div className="mt-8 text-center pb-6">

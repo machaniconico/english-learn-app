@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useExerciseRecorder, weakPointId } from '../hooks/useExerciseRecorder';
 import { Link } from 'react-router-dom';
 import { part4Talks } from '../data/toeic/part4-listening';
-import TalkListening from '../components/TalkListening';
+import TalkListening, { type Part4MissInfo } from '../components/TalkListening';
 import ChallengeDialog from '../components/ChallengeDialog';
 
 const levelConfig = {
@@ -35,6 +37,24 @@ type LevelFilter = 'all' | 'beginner' | 'intermediate' | 'advanced';
 export default function Part4Page() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
+
+  useActivityTimer('part4', !!selectedId);
+  const isAll = selectedId === '__all__';
+  const selectedLevel = selectedId && !isAll ? part4Talks.find((c) => c.id === selectedId)?.level : undefined;
+  const { recordComplete, recordMiss } = useExerciseRecorder({
+    accuracyType: 'part4',
+    setId: isAll ? 'all' : (selectedId ?? ''),
+    level: selectedLevel,
+    event: { type: 'quiz_complete', category: 'toeic' },
+  });
+  const handleMiss = (m: Part4MissInfo) =>
+    recordMiss({
+      id: weakPointId('part4', m.id, m.questionIndex),
+      type: 'part4',
+      question: { question: m.question },
+      wrongAnswer: m.wrongAnswer,
+      correctAnswer: m.correctAnswer,
+    });
 
   // Practice mode: render selected talk
   if (selectedId && selectedId !== '__all__') {
@@ -89,7 +109,7 @@ export default function Part4Page() {
         </div>
 
         {/* Talk Listening */}
-        <TalkListening talks={[talk]} />
+        <TalkListening talks={[talk]} onComplete={recordComplete} onMiss={handleMiss} />
 
         {/* Back link */}
         <div className="mt-8 text-center pb-6">
@@ -227,7 +247,7 @@ export default function Part4Page() {
           description={`全${part4Talks.length}つのトークに連続で挑戦します`}
           onClose={() => setSelectedId(null)}
         >
-          <TalkListening talks={part4Talks} />
+          <TalkListening talks={part4Talks} onComplete={recordComplete} onMiss={handleMiss} />
         </ChallengeDialog>
       )}
     </div>

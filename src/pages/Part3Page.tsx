@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useExerciseRecorder, weakPointId } from '../hooks/useExerciseRecorder';
 import { Link } from 'react-router-dom';
 import { part3Conversations } from '../data/toeic/part3-listening';
-import ConversationListening from '../components/ConversationListening';
+import ConversationListening, { type Part3MissInfo } from '../components/ConversationListening';
 import ChallengeDialog from '../components/ChallengeDialog';
 
 const levelConfig = {
@@ -27,6 +29,24 @@ type LevelFilter = 'all' | 'beginner' | 'intermediate' | 'advanced';
 export default function Part3Page() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
+
+  useActivityTimer('part3', !!selectedId);
+  const isAll = selectedId === '__all__';
+  const selectedLevel = selectedId && !isAll ? part3Conversations.find((c) => c.id === selectedId)?.level : undefined;
+  const { recordComplete, recordMiss } = useExerciseRecorder({
+    accuracyType: 'part3',
+    setId: isAll ? 'all' : (selectedId ?? ''),
+    level: selectedLevel,
+    event: { type: 'quiz_complete', category: 'toeic' },
+  });
+  const handleMiss = (m: Part3MissInfo) =>
+    recordMiss({
+      id: weakPointId('part3', m.id, m.questionIndex),
+      type: 'part3',
+      question: { question: m.question },
+      wrongAnswer: m.wrongAnswer,
+      correctAnswer: m.correctAnswer,
+    });
 
   // Practice mode: render selected conversation
   if (selectedId && selectedId !== '__all__') {
@@ -78,7 +98,7 @@ export default function Part3Page() {
         </div>
 
         {/* Conversation Listening */}
-        <ConversationListening conversations={[conv]} />
+        <ConversationListening conversations={[conv]} onComplete={recordComplete} onMiss={handleMiss} />
 
         {/* Back link */}
         <div className="mt-8 text-center pb-6">
@@ -217,7 +237,7 @@ export default function Part3Page() {
           description={`全${part3Conversations.length}つの会話に連続で挑戦します`}
           onClose={() => setSelectedId(null)}
         >
-          <ConversationListening conversations={part3Conversations} />
+          <ConversationListening conversations={part3Conversations} onComplete={recordComplete} onMiss={handleMiss} />
         </ChallengeDialog>
       )}
     </div>

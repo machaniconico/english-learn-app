@@ -2,8 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Part4Question } from '../data/types';
 import { percentage, scoreBarColor, scoreEmoji } from '../utils/quizScoreDisplay';
 
+export interface Part4MissInfo {
+  /** 会話 / トークの id */
+  id: string;
+  /** 会話 / トーク内の設問 index */
+  questionIndex: number;
+  question: string;
+  wrongAnswer: string;
+  correctAnswer: string;
+}
+
 interface TalkListeningProps {
   talks: Part4Question[];
+  onComplete?: (result: { correct: number; total: number }) => void;
+  onMiss?: (miss: Part4MissInfo) => void;
 }
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
@@ -16,7 +28,7 @@ const TYPE_ICONS: Record<string, string> = {
   news: '\u{1F4FA}',
 };
 
-export default function TalkListening({ talks }: TalkListeningProps) {
+export default function TalkListening({ talks, onComplete, onMiss }: TalkListeningProps) {
   const [talkIndex, setTalkIndex] = useState(0);
   const [qIndex, setQIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -76,6 +88,15 @@ export default function TalkListening({ talks }: TalkListeningProps) {
     setSelectedIndex(index);
     setAnswered(true);
     setResults((prev) => [...prev, isCorrect]);
+    if (!isCorrect) {
+      onMiss?.({
+        id: current.id,
+        questionIndex: qIndex,
+        question: currentQ.question,
+        wrongAnswer: currentQ.options[index],
+        correctAnswer: currentQ.options[currentQ.correctIndex],
+      });
+    }
   };
 
   const handleNext = () => {
@@ -96,6 +117,7 @@ export default function TalkListening({ talks }: TalkListeningProps) {
     const nextTalk = talkIndex + 1;
     if (nextTalk >= talks.length) {
       setFinished(true);
+      onComplete?.({ correct: correctCount, total: results.length });
     } else {
       setTalkIndex(nextTalk);
       setQIndex(0);

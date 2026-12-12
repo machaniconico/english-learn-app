@@ -1,6 +1,9 @@
 import { Link, useParams } from 'react-router-dom';
 import { fillInBlankSets } from '../data/toeic/fill-in-blank';
 import FillInBlank from '../components/FillInBlank';
+import { useProgress } from '../hooks/useProgress';
+import { useActivityTimer } from '../hooks/useActivityTimer';
+import { useExerciseRecorder, weakPointId } from '../hooks/useExerciseRecorder';
 
 const levelConfig = {
   beginner: {
@@ -22,10 +25,19 @@ const levelConfig = {
 
 export default function FillInBlankPage() {
   const { setId } = useParams<{ setId: string }>();
+  const set = setId ? fillInBlankSets.find((s) => s.id === setId) : undefined;
+  const { saveFillInBlankScore } = useProgress();
+  useActivityTimer('fill-in-blank', !!set);
+  const { recordComplete, recordMiss } = useExerciseRecorder({
+    accuracyType: 'fill-in-blank',
+    setId: set?.id ?? '',
+    level: set?.level,
+    event: { type: 'quiz_complete', category: 'toeic' },
+    saveScore: (pct) => set && saveFillInBlankScore(set.id, pct),
+  });
 
   // Quiz mode: render the selected set
   if (setId) {
-    const set = fillInBlankSets.find((s) => s.id === setId);
 
     if (!set) {
       return (
@@ -66,7 +78,19 @@ export default function FillInBlankPage() {
         </div>
 
         {/* Quiz */}
-        <FillInBlank questions={set.questions} />
+        <FillInBlank
+          questions={set.questions}
+          onComplete={recordComplete}
+          onMiss={({ question, wrongAnswer, correctAnswer }) =>
+            recordMiss({
+              id: weakPointId('fill-in-blank', set.id, question.id),
+              type: 'fill-in-blank',
+              question,
+              wrongAnswer,
+              correctAnswer,
+            })
+          }
+        />
 
         {/* Back link */}
         <div className="mt-8 text-center pb-6">

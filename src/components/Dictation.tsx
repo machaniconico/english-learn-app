@@ -11,6 +11,13 @@ import {
 
 interface DictationProps {
   items: DictationItem[];
+  /**
+   * 全問回答後に結果画面へ遷移した時に 1 回呼ばれる (correct = perfect 判定の数)。
+   * scorePct は結果画面に表示する % と同じ値 (close を部分点 0.5 として数える)。
+   */
+  onComplete?: (r: { correct: number; total: number; scorePct: number }) => void;
+  /** perfect 以外の判定時に呼ばれる */
+  onMiss?: (m: { item: DictationItem; index: number; wrongAnswer: string; correctAnswer: string }) => void;
 }
 
 interface ItemResult {
@@ -42,7 +49,7 @@ function highlightDifferences(typed: string, correct: string): React.ReactNode {
   );
 }
 
-export default function Dictation({ items }: DictationProps) {
+export default function Dictation({ items, onComplete, onMiss }: DictationProps) {
   const { speak, speaking, rate, setRate } = useSpeechSynthesis();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [input, setInput] = useState('');
@@ -62,14 +69,23 @@ export default function Dictation({ items }: DictationProps) {
   const handleCheck = useCallback(() => {
     if (answered || input.trim() === '') return;
     const { grade, similarity } = gradeResult(input, currentItem.sentence);
+    // 結果画面の「間違えた文」(grade !== 'perfect') と同じ基準: close も完全一致ではないので弱点に含める。
+    if (grade !== 'perfect') {
+      onMiss?.({ item: currentItem, index: currentIndex, wrongAnswer: input, correctAnswer: currentItem.sentence });
+    }
     setAnswered(true);
     setResults((prev) => [...prev, { item: currentItem, typed: input, grade, similarity }]);
-  }, [answered, input, currentItem]);
+  }, [answered, input, currentItem, currentIndex, onMiss]);
 
   const handleNext = useCallback(() => {
     const nextIndex = currentIndex + 1;
     if (nextIndex >= items.length) {
       setFinished(true);
+      const perfect = results.filter((r) => r.grade === 'perfect').length;
+      const close = results.filter((r) => r.grade === 'close').length;
+      // 結果画面の scorePct と同じ式 (perfect 10 点 / close 5 点) で保存値を揃える
+      const scorePct = percentage(perfect * 10 + close * 5, items.length * 10);
+      onComplete?.({ correct: perfect, total: items.length, scorePct });
     } else {
       setCurrentIndex(nextIndex);
       setInput('');
@@ -77,7 +93,7 @@ export default function Dictation({ items }: DictationProps) {
       setShowHint(false);
       setTimeout(() => inputRef.current?.focus(), 50);
     }
-  }, [currentIndex, items.length]);
+  }, [currentIndex, items.length, results, onComplete]);
 
   const handleRestart = useCallback(() => {
     setFinished(false);

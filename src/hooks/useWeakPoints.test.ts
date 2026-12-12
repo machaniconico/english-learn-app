@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { renderHook, act } from '@testing-library/react';
+import { notifyStorageRestored } from '../utils/storageRestore';
 import {
   upsertWeakPoint,
   markReviewedIn,
@@ -207,5 +208,48 @@ describe('markReviewedIn', () => {
     expect(next[0].reviewCount).toBe(2);
     expect(next[0].correctCount).toBe(2);
     expect(isWeakPointMastered(next[0])).toBe(true);
+  });
+});
+
+describe('useWeakPoints storage restore', () => {
+  const seed = (ids: string[]) =>
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(ids.map((id) => makeExisting(id, { type: 'part3' }))),
+    );
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('reloads from localStorage after a replace restore without rewriting it', () => {
+    seed(['a']);
+    const { result } = renderHook(() => useWeakPoints());
+    expect(result.current.weakPoints.map((w) => w.id)).toEqual(['a']);
+
+    seed(['b', 'c']);
+    act(() => notifyStorageRestored({ mode: 'replace' }));
+    expect(result.current.weakPoints.map((w) => w.id)).toEqual(['b', 'c']);
+
+    localStorage.removeItem(STORAGE_KEY);
+    act(() => notifyStorageRestored());
+    expect(result.current.weakPoints).toEqual([]);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it('merge restore reloads only when keys include the weak-points key (or keys omitted)', () => {
+    seed(['a']);
+    const { result } = renderHook(() => useWeakPoints());
+
+    seed(['b']);
+    act(() => notifyStorageRestored({ mode: 'merge', keys: ['english-learn-progress'] }));
+    expect(result.current.weakPoints.map((w) => w.id)).toEqual(['a']);
+
+    act(() => notifyStorageRestored({ mode: 'merge', keys: [STORAGE_KEY] }));
+    expect(result.current.weakPoints.map((w) => w.id)).toEqual(['b']);
+
+    seed(['c']);
+    act(() => notifyStorageRestored({ mode: 'merge' }));
+    expect(result.current.weakPoints.map((w) => w.id)).toEqual(['c']);
   });
 });

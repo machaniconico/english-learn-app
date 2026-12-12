@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
+import { onStorageRestored } from '../utils/storageRestore';
 
 export interface WeakPoint {
   id: string;
-  type: 'fill-in-blank' | 'error-correction' | 'part1' | 'part2' | 'dictation' | 'reorder';
+  type:
+    | 'fill-in-blank'
+    | 'error-correction'
+    | 'part1'
+    | 'part2'
+    | 'dictation'
+    | 'reorder'
+    | 'listening-quiz'
+    | 'reading'
+    | 'part3'
+    | 'part4';
   question: unknown; // the original question object
   wrongAnswer: string;
   correctAnswer: string;
@@ -130,6 +141,18 @@ export function useWeakPoints() {
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
+
+  // バックアップ復元(同一タブ)後は localStorage から読み直す。
+  // 読み直しだけで書き戻さないので、置き換えで消えたキーを作り直さない。
+  // merge で keys 指定があり自キーが対象外なら何も変わっていないのでスキップ。
+  useEffect(
+    () =>
+      onStorageRestored((detail) => {
+        if (detail?.mode === 'merge' && detail.keys && !detail.keys.includes(STORAGE_KEY)) return;
+        setWeakPoints(loadWeakPoints());
+      }),
+    [],
+  );
 
   const addWeakPoint = useCallback(
     (wp: NewWeakPoint) => {

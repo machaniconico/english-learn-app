@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PhraseItem } from '../data/types';
 import AudioButton from './AudioButton';
 
 interface FlashcardProps {
   items: PhraseItem[];
+  /** 最後のカードを裏返したときに呼ぶ(Shuffle / Reset までに 1 回)。未指定なら何もしない。 */
+  onComplete?: () => void;
 }
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -15,10 +17,12 @@ function shuffleArray<T>(arr: T[]): T[] {
   return shuffled;
 }
 
-export default function Flashcard({ items }: FlashcardProps) {
+export default function Flashcard({ items, onComplete }: FlashcardProps) {
   const [deck, setDeck] = useState<PhraseItem[]>(items);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  // 1 巡分の完了を通知済みか。Shuffle / Reset で再び通知できるようにする。
+  const completedRef = useRef(false);
 
   const current = useMemo(() => deck[currentIndex], [deck, currentIndex]);
   const total = deck.length;
@@ -38,19 +42,26 @@ export default function Flashcard({ items }: FlashcardProps) {
   }, [currentIndex]);
 
   const toggleFlip = useCallback(() => {
+    // 完了遷移(最後のカードを表→裏)をこのハンドラ内で 1 回だけ通知する。
+    if (!flipped && currentIndex === total - 1 && !completedRef.current) {
+      completedRef.current = true;
+      onComplete?.();
+    }
     setFlipped((f) => !f);
-  }, []);
+  }, [flipped, currentIndex, total, onComplete]);
 
   const handleShuffle = useCallback(() => {
     setDeck(shuffleArray(items));
     setCurrentIndex(0);
     setFlipped(false);
+    completedRef.current = false;
   }, [items]);
 
   const handleReset = useCallback(() => {
     setDeck(items);
     setCurrentIndex(0);
     setFlipped(false);
+    completedRef.current = false;
   }, [items]);
 
   useEffect(() => {

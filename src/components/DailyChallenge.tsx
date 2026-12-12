@@ -4,6 +4,7 @@ import { sections } from '../data/sections';
 import { fillInBlankSets } from '../data/toeic/fill-in-blank';
 import AudioButton from './AudioButton';
 import { useToday } from '../hooks/useToday';
+import { useAnalytics } from '../hooks/useAnalytics';
 import type { PhraseItem, Section } from '../data/types';
 import { buildListeningOptions } from '../utils/listeningQuiz';
 import { isDrillablePhraseSource } from '../utils/drillablePhrases';
@@ -168,6 +169,7 @@ function DailyChallengeForDate({
   onProgressChange,
 }: DailyChallengeProps & { today: string; isStale: (date: string) => boolean }) {
   const [state, setState] = useState<DailyChallengeState>(() => loadState(today));
+  const { logEvent } = useAnalytics();
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
 
@@ -289,10 +291,12 @@ function DailyChallengeForDate({
     newCompleted[index] = true;
     setState({ completed: newCompleted });
     // Trigger the celebration from the completion event, not from an effect.
+    // 5 件目完了の遷移時だけ記録する(完了済みの日を開き直しても記録しない)。
     if (newCompleted.every(Boolean)) {
       setShowCelebration(true);
+      logEvent({ type: 'daily_challenge' });
     }
-  }, [state.completed, today, isStale]);
+  }, [state.completed, today, isStale, logEvent]);
 
   const toggleExpand = (index: number) => {
     if (expandedIndex === index) {

@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import AudioButton from '../components/AudioButton';
 import BookmarkButton from '../components/BookmarkButton';
 import SRSButton from '../components/SRSButton';
 import ContentLoading from '../components/ContentLoading';
 import { useStudyTimer } from '../hooks/useStudyTimer';
+import { useProgress } from '../hooks/useProgress';
+import { useAnalytics } from '../hooks/useAnalytics';
 import { useSection } from '../hooks/useSection';
 import { isDrillablePhraseSource } from '../utils/drillablePhrases';
 
@@ -26,12 +28,24 @@ export default function LessonPage() {
     };
   }, [startTimer, stopTimer]);
 
+  const { markItemCompleted } = useProgress();
+  const { logEvent } = useAnalytics();
+  const category = section?.categories.find((c) => c.id === categoryId);
+  const lesson = category?.lessons.find((l) => l.id === lessonId);
+  const viewedLessonId = lesson?.id;
+
+  // lesson_view はレッスン解決時に lesson.id ごとに 1 回だけ記録する。
+  // ref で記録済み id を覚え、StrictMode の effect 二重実行や再レンダーでの重複を防ぐ。
+  const loggedViewRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!viewedLessonId || loggedViewRef.current === viewedLessonId) return;
+    loggedViewRef.current = viewedLessonId;
+    logEvent({ type: 'lesson_view', category: sectionId, lessonId: viewedLessonId });
+  }, [viewedLessonId, sectionId, logEvent]);
+
   if (section === undefined) {
     return <ContentLoading />;
   }
-
-  const category = section?.categories.find((c) => c.id === categoryId);
-  const lesson = category?.lessons.find((l) => l.id === lessonId);
 
   if (!section || !category || !lesson) {
     return (
@@ -49,6 +63,7 @@ export default function LessonPage() {
   }
 
   const basePath = `/section/${sectionId}/${categoryId}/${lessonId}`;
+  const resolvedLessonId = lesson.id;
   const canQuiz = isDrillablePhraseSource(section.id, category.id) && lesson.items.length > 0;
   const progress = lesson.items.length > 0
     ? Math.round((listenedIds.size / lesson.items.length) * 100)
@@ -56,6 +71,7 @@ export default function LessonPage() {
 
   function markListened(id: string) {
     setListenedIds((prev) => new Set(prev).add(id));
+    markItemCompleted(resolvedLessonId, id);
   }
 
   return (
