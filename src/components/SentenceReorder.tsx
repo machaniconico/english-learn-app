@@ -3,6 +3,7 @@ import type { ReorderQuestion } from '../data/types';
 import AudioButton from './AudioButton';
 import { shuffleArray, arraysEqual } from '../utils/array';
 import { percentage, scoreBarColor } from '../utils/quizScoreDisplay';
+import { shouldIgnoreQuizKey } from '../utils/drillShortcuts';
 
 interface SentenceReorderProps {
   questions: ReorderQuestion[];
@@ -146,6 +147,7 @@ export default function SentenceReorder({ questions }: SentenceReorderProps) {
   // Keyboard: Enter to check or next
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (shouldIgnoreQuizKey(e)) return;
       if (finished || !currentQuestion) return;
       if (e.key === 'Enter') {
         e.preventDefault();

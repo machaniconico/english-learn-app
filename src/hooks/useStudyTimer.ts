@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { onStorageRestored } from '../utils/storageRestore';
 
 // --- Types ---
 
@@ -41,9 +42,24 @@ function getToday(): string {
   return getDateString(Date.now());
 }
 
+function isValidSession(x: unknown): x is StudySession {
+  if (typeof x !== 'object' || x === null) return false;
+  const s = x as Record<string, unknown>;
+  return (
+    typeof s.date === 'string' &&
+    typeof s.activity === 'string' &&
+    typeof s.startTime === 'number' &&
+    Number.isFinite(s.startTime) &&
+    typeof s.endTime === 'number' &&
+    Number.isFinite(s.endTime) &&
+    typeof s.duration === 'number' &&
+    Number.isFinite(s.duration)
+  );
+}
+
 function capSessions(sessions: StudySession[]): StudySession[] {
   const cutoff = Date.now() - MAX_SESSION_AGE_DAYS * DAY_MS;
-  return sessions.filter((session) => session.startTime >= cutoff);
+  return sessions.filter((session) => isValidSession(session) && session.startTime >= cutoff);
 }
 
 function loadState(): TimerState {
@@ -52,7 +68,7 @@ function loadState(): TimerState {
     if (!raw) return { sessions: [], currentActivity: null, currentStart: null, lastInteraction: null };
     const parsed = JSON.parse(raw);
     return {
-      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+      sessions: Array.isArray(parsed.sessions) ? parsed.sessions.filter(isValidSession) : [],
       currentActivity: parsed.currentActivity ?? null,
       currentStart: parsed.currentStart ?? null,
       lastInteraction: parsed.lastInteraction ?? null,
@@ -74,6 +90,11 @@ function saveState(state: TimerState): void {
   }
 }
 
+// 進行中の計測が無い状態を作る。
+function toIdle(sessions: StudySession[]): TimerState {
+  return { sessions, currentActivity: null, currentStart: null, lastInteraction: null };
+}
+
 // Reconcile any stale session left over from a previous visit (e.g. the browser
 // was closed while tracking). Performed at store-initialization so the hook
 // renders with the already-finalized state.
@@ -83,28 +104,24 @@ function loadAndReconcileState(): TimerState {
     ...loaded,
     sessions: capSessions(loaded.sessions),
   };
-  if (s.currentStart && s.lastInteraction) {
-    if (Date.now() - s.lastInteraction > INACTIVITY_TIMEOUT) {
-      const endTime = s.lastInteraction;
-      const duration = Math.floor((endTime - s.currentStart) / 1000);
-      if (duration > 0) {
-        const session: StudySession = {
-          date: getDateString(s.currentStart),
-          startTime: s.currentStart,
-          endTime,
-          duration,
-          activity: s.currentActivity ?? 'unknown',
-        };
-        return {
-          sessions: capSessions([...s.sessions, session]),
-          currentActivity: null,
-          currentStart: null,
-          lastInteraction: null,
-        };
-      }
-    }
-  }
-  return s;
+  if (s.currentStart === null) return s;
+  if (s.lastInteraction && Date.now() - s.lastInteraction <= INACTIVITY_TIMEOUT) return s;
+
+  // アイドル上限超過(または最終操作が不明)の計測は再開しない。
+  // 記録できる長さがある場合だけ、最終操作までをセッションとして確定する。
+  const idle = toIdle(s.sessions);
+  const endTime = s.lastInteraction;
+  if (!endTime) return idle;
+  const duration = Math.floor((endTime - s.currentStart) / 1000);
+  if (duration <= 0) return idle;
+  const session: StudySession = {
+    date: getDateString(s.currentStart),
+    startTime: s.currentStart,
+    endTime,
+    duration,
+    activity: s.currentActivity ?? 'unknown',
+  };
+  return toIdle(capSessions([...s.sessions, session]));
 }
 
 function startOfWeek(date: Date): Date {
@@ -214,6 +231,18 @@ if (typeof window !== 'undefined') {
     }
   });
 }
+
+// バックアップ復元(同一タブ)後はメモリを捨てて読み直す。
+// バックアップ内の進行中計測は過去のものなので再開せず、sessions だけを引き継ぐ。
+// 内容が変わる場合だけ書き戻し、置き換えで消えたキーは作り直さない。
+// merge で STORAGE_KEY が対象外なら何も変わっていないので、進行中の計測を維持する。
+onStorageRestored((detail) => {
+  if (detail?.mode === 'merge' && !detail.keys?.includes(STORAGE_KEY)) return;
+  const raw = loadState();
+  storeState = toIdle(capSessions(raw.sessions));
+  if (!statesEqual(raw, storeState)) saveState(storeState);
+  notify();
+});
 
 // 起動直後(モジュール初期化時)に復元が発生していたら、永続化された状態を
 // localStorage にも反映しておく(reconcile 結果の書き戻し)。

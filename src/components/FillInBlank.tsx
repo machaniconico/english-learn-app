@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FillInBlankQuestion } from '../data/types';
 import { percentage, scoreBarColor } from '../utils/quizScoreDisplay';
+import { shouldIgnoreQuizKey } from '../utils/drillShortcuts';
 
 interface FillInBlankProps {
   questions: FillInBlankQuestion[];
@@ -71,13 +72,7 @@ export default function FillInBlank({ questions }: FillInBlankProps) {
   // Keyboard support: 1-4 or A-D to select, Enter for next
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if user is typing in an input
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      if (shouldIgnoreQuizKey(e)) return;
 
       if (finished) {
         return;

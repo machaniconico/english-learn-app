@@ -3,6 +3,7 @@ import type { ReadingPassage, ReadingQuestion } from '../data/types';
 import { percentage, scoreBarColor } from '../utils/quizScoreDisplay';
 import { estimateReadingMinutes } from '../utils/readingTime';
 import AudioButton from './AudioButton';
+import { shouldIgnoreQuizKey } from '../utils/drillShortcuts';
 
 interface ReadingComprehensionProps {
   passage: ReadingPassage;
@@ -74,12 +75,7 @@ export default function ReadingComprehension({ passage }: ReadingComprehensionPr
   // Keyboard support: 1-4 or A-D to select, Enter for next
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      if (shouldIgnoreQuizKey(e)) return;
 
       if (finished) return;
 

@@ -1,21 +1,13 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSection } from '../hooks/useSection';
 import { useStudyTimer } from '../hooks/useStudyTimer';
 import PronunciationPractice from '../components/PronunciationPractice';
 import ContentLoading from '../components/ContentLoading';
 import type { PhraseItem } from '../data/types';
+import { shuffleArray } from '../utils/array';
 
 const PRACTICE_SIZE = 10;
-
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 export default function PronunciationPage() {
   const section = useSection('phrases');
@@ -28,11 +20,15 @@ export default function PronunciationPage() {
     };
   }, [startTimer, stopTimer]);
 
-  const items: PhraseItem[] = useMemo(() => {
-    if (!section) return [];
-    const all = section.categories.flatMap((c) => c.lessons.flatMap((l) => l.items));
-    return shuffle(all).slice(0, PRACTICE_SIZE);
-  }, [section]);
+  // 「もう一度」で round を進め、新しい問題を抽出し直す。
+  const [round, setRound] = useState(0);
+  const deal = useMemo(() => {
+    const all: PhraseItem[] = section
+      ? section.categories.flatMap((c) => c.lessons.flatMap((l) => l.items))
+      : [];
+    return { round, items: shuffleArray(all).slice(0, PRACTICE_SIZE) };
+  }, [section, round]);
+  const items = deal.items;
 
   return (
     <div>
@@ -59,7 +55,11 @@ export default function PronunciationPage() {
       ) : items.length === 0 ? (
         <p className="text-center text-gray-500 dark:text-gray-400 py-20">練習できるフレーズがありません。</p>
       ) : (
-        <PronunciationPractice items={items} />
+        <PronunciationPractice
+          key={deal.round}
+          items={items}
+          onRestart={() => setRound((r) => r + 1)}
+        />
       )}
     </div>
   );

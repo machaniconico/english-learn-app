@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ErrorCorrectionQuestion } from '../data/types';
 import { percentage, scoreBarColor } from '../utils/quizScoreDisplay';
+import { shouldIgnoreQuizKey } from '../utils/drillShortcuts';
 
 interface ErrorCorrectionProps {
   questions: ErrorCorrectionQuestion[];
@@ -71,12 +72,7 @@ export default function ErrorCorrection({ questions }: ErrorCorrectionProps) {
   // Keyboard support: A-D to select, Enter/Space for next
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      if (shouldIgnoreQuizKey(e)) return;
 
       if (finished) return;
 

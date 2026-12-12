@@ -6,6 +6,8 @@ import AudioButton from './AudioButton';
 
 interface PronunciationPracticeProps {
   items: PhraseItem[];
+  /** 指定時は「もう一度」で呼び出し側が問題を引き直す。 */
+  onRestart?: () => void;
 }
 
 function scoreColor(score: number): string {
@@ -14,7 +16,7 @@ function scoreColor(score: number): string {
   return 'text-red-600 dark:text-red-400';
 }
 
-export default function PronunciationPractice({ items }: PronunciationPracticeProps) {
+export default function PronunciationPractice({ items, onRestart }: PronunciationPracticeProps) {
   const { startListening, listening, transcript, supported } = useSpeechRecognition();
   const [index, setIndex] = useState(0);
   // Which item the current transcript belongs to (so a stale transcript from the
@@ -47,6 +49,10 @@ export default function PronunciationPractice({ items }: PronunciationPracticePr
   }
 
   function restart() {
+    if (onRestart) {
+      onRestart();
+      return;
+    }
     setIndex(0);
     setRecordedIndex(-1);
     setScores([]);

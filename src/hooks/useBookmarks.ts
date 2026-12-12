@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { onStorageRestored } from '../utils/storageRestore';
 
 export interface BookmarkedItem {
   id: string;
@@ -76,6 +77,12 @@ function syncStoreStateFromStorage(): void {
     storeState = loaded;
   }
 }
+
+// バックアップ復元(同一タブ)後はメモリのキャッシュを読み直す。
+onStorageRestored(() => {
+  syncStoreStateFromStorage();
+  notify();
+});
 
 function subscribe(listener: () => void): () => void {
   if (listeners.size === 0) {

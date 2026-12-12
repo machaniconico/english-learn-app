@@ -3,6 +3,11 @@ import type { DictationItem } from '../data/types';
 import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { normalize, gradeResult, type ResultGrade } from '../utils/dictationSimilarity';
 import { percentage, scoreBarColor } from '../utils/quizScoreDisplay';
+import {
+  isModifiedOrComposing,
+  isNativeActivation,
+  shouldIgnoreShortcutTarget,
+} from '../utils/drillShortcuts';
 
 interface DictationProps {
   items: DictationItem[];
@@ -88,6 +93,9 @@ export default function Dictation({ items }: DictationProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (finished) return;
+      if (isModifiedOrComposing(e) || isNativeActivation(e)) return;
+      // 解答欄の Enter は採点操作なので通し、それ以外の入力欄では反応しない。
+      if (e.target !== inputRef.current && shouldIgnoreShortcutTarget(e.target)) return;
       if (e.key === 'Enter') {
         e.preventDefault();
         if (answered) {

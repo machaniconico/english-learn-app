@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { onStorageRestored } from '../utils/storageRestore';
 
 // 文字サイズの選択肢。rem ベースの Tailwind を前提に、
 // html 要素の font-size を変更することでアプリ全体を拡縮する。
@@ -76,6 +77,13 @@ function setScale(next: FontScale): void {
   applyFontScale(next);
   listeners.forEach((notify) => notify());
 }
+
+// バックアップ復元(同一タブ)後は退避値を捨て、保存値を適用し直す。
+onStorageRestored(() => {
+  unsavedScale = null;
+  applyFontScale(readStoredScale());
+  listeners.forEach((notify) => notify());
+});
 
 export function useFontScale() {
   const scale = useSyncExternalStore(subscribe, getSnapshot, () => DEFAULT_SCALE);

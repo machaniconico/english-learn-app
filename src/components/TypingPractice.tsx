@@ -7,9 +7,11 @@ import AudioButton from './AudioButton';
 
 interface TypingPracticeProps {
   items: PhraseItem[];
+  /** 指定時は「もう一度」で呼び出し側が問題を引き直す。 */
+  onRestart?: () => void;
 }
 
-export default function TypingPractice({ items }: TypingPracticeProps) {
+export default function TypingPractice({ items, onRestart }: TypingPracticeProps) {
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState('');
   const [checked, setChecked] = useState(false);
@@ -60,6 +62,10 @@ export default function TypingPractice({ items }: TypingPracticeProps) {
   }
 
   function restart() {
+    if (onRestart) {
+      onRestart();
+      return;
+    }
     setIndex(0);
     setTyped('');
     setChecked(false);

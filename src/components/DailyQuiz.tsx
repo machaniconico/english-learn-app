@@ -14,6 +14,7 @@ import { loadCategoryHistory, saveCategoryHistory, recordCategoryStats, topWeakC
 import { percentage, scoreBarColor, scoreEmoji } from '../utils/quizScoreDisplay';
 import { useAccuracy } from '../hooks/useAccuracy';
 import { useProgress } from '../hooks/useProgress';
+import { useToday } from '../hooks/useToday';
 import DailyQuizReview from './DailyQuizReview';
 
 // =====================================================================
@@ -182,7 +183,17 @@ interface DailyQuizProps {
 }
 
 export default function DailyQuiz({ today }: DailyQuizProps) {
-  const dateStr = useMemo(() => today ?? getTodayString(), [today]);
+  const [liveToday, isLiveStale] = useToday(getTodayString);
+  const dateStr = today ?? liveToday;
+  const isStale = useCallback(
+    () => today === undefined && isLiveStale(dateStr),
+    [today, isLiveStale, dateStr],
+  );
+  // 日付が変わったら key で作り直し、当日の保存状態から始める。
+  return <DailyQuizForDate key={dateStr} dateStr={dateStr} isStale={isStale} />;
+}
+
+function DailyQuizForDate({ dateStr, isStale }: { dateStr: string; isStale: () => boolean }) {
   const { logResult, getResultsByType } = useAccuracy();
   const { recordStudyDay } = useProgress();
 
@@ -256,6 +267,7 @@ export default function DailyQuiz({ today }: DailyQuizProps) {
   // --- 出題モード選択(開始) ---
   const handleStart = useCallback(
     (id: QuizSelectionMode) => {
+      if (isStale()) return;
       const picked = selectDailyQuiz(id, dateStr, count);
       const initialAnswers: (number | null)[] = new Array(picked.length).fill(null);
       setSelection(id);
@@ -271,13 +283,13 @@ export default function DailyQuiz({ today }: DailyQuizProps) {
         finished: false,
       });
     },
-    [dateStr, count],
+    [dateStr, count, isStale],
   );
 
   // --- 回答 ---
   const handleAnswer = useCallback(
     (optionIndex: number) => {
-      if (answered || !selection) return;
+      if (isStale() || answered || !selection) return;
       setAnswers((prev) => {
         const next = [...prev];
         next[current] = optionIndex;
@@ -291,12 +303,12 @@ export default function DailyQuiz({ today }: DailyQuizProps) {
         return next;
       });
     },
-    [answered, current, dateStr, selection, count],
+    [answered, current, dateStr, selection, count, isStale],
   );
 
   // --- 次へ / 結果へ ---
   const handleNext = useCallback(() => {
-    if (!selection) return;
+    if (isStale() || !selection) return;
     const isLast = current + 1 >= questions.length;
     if (isLast) {
       const finalScore = answers.filter(
@@ -333,16 +345,17 @@ export default function DailyQuiz({ today }: DailyQuizProps) {
       });
       setCurrent(nextIndex);
     }
-  }, [answers, current, dateStr, selection, count, logResult, questions, recordStudyDay]);
+  }, [answers, current, dateStr, selection, count, logResult, questions, recordStudyDay, isStale]);
 
   // --- 保存済みの状態を消して選択画面へ戻る ---
   const handleRetry = useCallback(() => {
+    if (isStale()) return;
     clearSaved(dateStr);
     setSelection(null);
     setAnswers([]);
     setCurrent(0);
     setPhase('select');
-  }, [dateStr]);
+  }, [dateStr, isStale]);
 
   // =====================================================================
   // 難易度選択画面

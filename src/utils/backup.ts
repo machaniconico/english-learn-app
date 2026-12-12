@@ -1,3 +1,5 @@
+import { notifyStorageRestored } from './storageRestore';
+
 export const BACKUP_PREFIX = 'english-learn-';
 export const BACKUP_VERSION = 1;
 
@@ -32,7 +34,32 @@ const LABEL_MAP: Record<string, string> = {
   'drill-mistakes': 'ドリル間違い問題',
   'drill-prefs': 'ドリル設定',
   'drill-recent': 'ドリル出題履歴',
+  'weekly-goal': '週間の目標',
+  'font-scale': '文字サイズ',
+  reminder: 'リマインダー設定',
+  'reminder-last-notified': 'リマインダー最終通知日',
+  'word-notes': '単語メモ',
+  'recent-words': '最近見た単語',
+  'search-history': '検索履歴',
+  'last-activity': '直近の学習',
+  'category-history': '分野別の成績',
+  'daily-quiz-prefs': '日替わりクイズ設定',
+  'practice-quiz-prefs': '練習クイズ設定',
+  'typing-records': 'タイピング記録',
 };
+
+// 日付つきキー(日替わり系)のラベル。
+const DATED_KEY_PATTERN = /^(daily-challenge|daily-quiz)-(\d{4}-\d{2}-\d{2})$/;
+const DATED_LABELS: Record<string, string> = {
+  'daily-challenge': '日替わりチャレンジ',
+  'daily-quiz': '日替わりクイズ',
+};
+
+function labelFor(stripped: string): string {
+  const dated = DATED_KEY_PATTERN.exec(stripped);
+  if (dated) return `${DATED_LABELS[dated[1]]} (${dated[2]})`;
+  return Object.hasOwn(LABEL_MAP, stripped) ? LABEL_MAP[stripped] : stripped;
+}
 
 export function collectBackup(storage: Storage = localStorage): BackupFile {
   const data: Record<string, string> = {};
@@ -142,10 +169,31 @@ function restoreFailureMessage(key: string): string {
   return `復元中にエラーが発生したため元の状態に戻しました（キー: ${key}）。ストレージ容量が不足している可能性があります。`;
 }
 
+function rollbackFailureMessage(key: string): string {
+  return `復元中にエラーが発生し、元の状態への復元にも失敗しました（キー: ${key}）。ストレージ容量が不足している可能性があります。`;
+}
+
 export function applyBackup(
   backup: BackupFile,
   mode: 'replace' | 'merge',
   storage: Storage = localStorage,
+): { applied: number } {
+  // 実際に書き換わった可能性のあるキー。null なら localStorage は変わっていない。
+  const changed: { keys: string[] | null } = { keys: null };
+  try {
+    return writeBackup(backup, mode, storage, (keys) => {
+      changed.keys = keys;
+    });
+  } finally {
+    if (changed.keys !== null) notifyStorageRestored({ mode, keys: changed.keys });
+  }
+}
+
+function writeBackup(
+  backup: BackupFile,
+  mode: 'replace' | 'merge',
+  storage: Storage,
+  reportChanged: (keys: string[]) => void,
 ): { applied: number } {
   const entriesToApply = Object.entries(backup.data).filter(([key]) => key.startsWith(BACKUP_PREFIX));
 
@@ -160,34 +208,46 @@ export function applyBackup(
       try {
         storage.setItem(key, value);
       } catch {
-        rollbackFromSnapshot(storage, snapshot);
+        try {
+          rollbackFromSnapshot(storage, snapshot);
+        } catch {
+          // 元に戻せなかった時だけ、変わりうる全キーを通知する。
+          reportChanged([...new Set([...snapshot.keys(), ...entriesToApply.map(([k]) => k)])]);
+          throw new Error(rollbackFailureMessage(key));
+        }
         throw new Error(restoreFailureMessage(key));
       }
       applied++;
     }
 
+    reportChanged(entriesToApply.map(([key]) => key));
     return { applied };
   }
 
+  // merge: 書き込めたキーだけが変わっている。
+  const written: string[] = [];
   let applied = 0;
   for (const [key, value] of entriesToApply) {
     try {
       storage.setItem(key, value);
     } catch {
+      if (written.length > 0) reportChanged(written);
       throw new Error(
         `バックアップの復元中にエラーが発生しました（キー: ${key}）。ストレージ容量が不足している可能性があります。`,
       );
     }
+    written.push(key);
     applied++;
   }
 
+  reportChanged(written);
   return { applied };
 }
 
 export function summarizeBackup(backup: BackupFile): BackupEntry[] {
   const entries: BackupEntry[] = Object.entries(backup.data).map(([key, value]) => {
     const stripped = key.startsWith(BACKUP_PREFIX) ? key.slice(BACKUP_PREFIX.length) : key;
-    const label = LABEL_MAP[stripped] ?? stripped;
+    const label = labelFor(stripped);
     const bytes = new TextEncoder().encode(value).length;
     return { key, label, bytes };
   });

@@ -91,7 +91,7 @@ export default function BackupPage() {
     try {
       const { applied } = applyBackup(importedBackup, restoreMode);
       setSuccessMessage(
-        `復元が完了しました。${applied}件のデータを読み込みました。ページを再読み込みすると反映されます。`,
+        `復元が完了しました。${applied}件のデータを読み込みました。`,
       );
       setImportError(null);
       setImportedBackup(null);

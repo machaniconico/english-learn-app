@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Part2Question } from '../data/types';
 import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { percentage as scorePercentage, scoreEmoji } from '../utils/quizScoreDisplay';
@@ -20,45 +20,65 @@ export default function Part2Listening({ questions }: Part2ListeningProps) {
   const [showText, setShowText] = useState(false);
   const [playingAll, setPlayingAll] = useState(false);
 
+  // 連続再生の世代と保留中タイマー。世代が変われば古い連鎖は何もしない。
+  const sequenceRef = useRef(0);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const current = questions[currentIndex];
   const correctCount = results.filter(Boolean).length;
 
+  const cancelSequence = useCallback(() => {
+    sequenceRef.current += 1;
+    if (timeoutRef.current !== null) clearTimeout(timeoutRef.current);
+    timeoutRef.current = null;
+  }, []);
+
+  useEffect(() => cancelSequence, [cancelSequence]);
+
+  // 連続再生も含めて音声を止める。
+  const stopAll = useCallback(() => {
+    cancelSequence();
+    setPlayingAll(false);
+    stop();
+  }, [cancelSequence, stop]);
+
   // Play just the question
   const playQuestion = useCallback(() => {
-    stop();
+    stopAll();
     speak(current.question);
-  }, [current.question, speak, stop]);
+  }, [current.question, speak, stopAll]);
 
   // Play a single response
   const playResponse = useCallback(
     (index: number) => {
-      stop();
+      stopAll();
       speak(current.responses[index]);
     },
-    [current.responses, speak, stop],
+    [current.responses, speak, stopAll],
   );
 
   // Play all: question, then each response sequentially
   const playAll = useCallback(() => {
-    stop();
+    stopAll();
     setPlayingAll(true);
+    const sequence = sequenceRef.current;
 
-    speak(current.question, () => {
-      setTimeout(() => {
-        speak(current.responses[0], () => {
-          setTimeout(() => {
-            speak(current.responses[1], () => {
-              setTimeout(() => {
-                speak(current.responses[2], () => {
-                  setPlayingAll(false);
-                });
-              }, 400);
-            });
-          }, 400);
-        });
-      }, 600);
-    });
-  }, [current, speak, stop]);
+    // 発話終了後、delay をおいて次へ。cancel() 由来の onend は世代で弾く。
+    const then = (delay: number, next: () => void) => () => {
+      if (sequence !== sequenceRef.current) return;
+      timeoutRef.current = setTimeout(() => {
+        if (sequence === sequenceRef.current) next();
+      }, delay);
+    };
+    const [first, second, third] = current.responses;
+    const playThird = () =>
+      speak(third, () => {
+        if (sequence === sequenceRef.current) setPlayingAll(false);
+      });
+    const playSecond = () => speak(second, then(400, playThird));
+    const playFirst = () => speak(first, then(400, playSecond));
+    speak(current.question, then(600, playFirst));
+  }, [current, speak, stopAll]);
 
   const handleSelect = (index: number) => {
     if (answered) return;
@@ -69,7 +89,7 @@ export default function Part2Listening({ questions }: Part2ListeningProps) {
   };
 
   const handleNext = () => {
-    stop();
+    stopAll();
     if (currentIndex + 1 >= questions.length) {
       setFinished(true);
     } else {
@@ -82,7 +102,7 @@ export default function Part2Listening({ questions }: Part2ListeningProps) {
   };
 
   const handleRestart = () => {
-    stop();
+    stopAll();
     setCurrentIndex(0);
     setSelectedIndex(null);
     setAnswered(false);

@@ -3,6 +3,7 @@ import { dictionary } from '../data/dictionary';
 import { sections } from '../data/sections';
 import { fillInBlankSets } from '../data/toeic/fill-in-blank';
 import AudioButton from './AudioButton';
+import { useToday } from '../hooks/useToday';
 import type { PhraseItem, Section } from '../data/types';
 import { buildListeningOptions } from '../utils/listeningQuiz';
 import { isDrillablePhraseSource } from '../utils/drillablePhrases';
@@ -155,8 +156,17 @@ interface DailyChallengeProps {
   onProgressChange?: (completedCount: number) => void;
 }
 
-export default function DailyChallenge({ onProgressChange }: DailyChallengeProps = {}) {
-  const today = getTodayString();
+export default function DailyChallenge(props: DailyChallengeProps = {}) {
+  const [today, isStale] = useToday(getTodayString);
+  // 日付が変わったら key で作り直し、問題と回答状態をまとめて当日分にする。
+  return <DailyChallengeForDate key={today} today={today} isStale={isStale} {...props} />;
+}
+
+function DailyChallengeForDate({
+  today,
+  isStale,
+  onProgressChange,
+}: DailyChallengeProps & { today: string; isStale: (date: string) => boolean }) {
   const [state, setState] = useState<DailyChallengeState>(() => loadState(today));
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
@@ -274,7 +284,7 @@ export default function DailyChallenge({ onProgressChange }: DailyChallengeProps
   }, [allCompleted]);
 
   const markCompleted = useCallback((index: number) => {
-    if (state.completed[index]) return;
+    if (isStale(today) || state.completed[index]) return;
     const newCompleted = [...state.completed];
     newCompleted[index] = true;
     setState({ completed: newCompleted });
@@ -282,7 +292,7 @@ export default function DailyChallenge({ onProgressChange }: DailyChallengeProps
     if (newCompleted.every(Boolean)) {
       setShowCelebration(true);
     }
-  }, [state.completed]);
+  }, [state.completed, today, isStale]);
 
   const toggleExpand = (index: number) => {
     if (expandedIndex === index) {

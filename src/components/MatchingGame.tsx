@@ -23,6 +23,8 @@ export default function MatchingGame({ items, title }: MatchingGameProps) {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cardRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const focusIndex = useRef(0);
+  // 判定演出の遅延処理。同時に保留されるのは1件だけ。
+  const resolveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pairCount = useMemo(() => {
     const selected = items.length > 8 ? 8 : items.length;
@@ -43,6 +45,13 @@ export default function MatchingGame({ items, title }: MatchingGameProps) {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [isRunning, completed]);
+
+  const clearResolveTimeout = useCallback(() => {
+    if (resolveTimeoutRef.current !== null) clearTimeout(resolveTimeoutRef.current);
+    resolveTimeoutRef.current = null;
+  }, []);
+
+  useEffect(() => clearResolveTimeout, [clearResolveTimeout]);
 
   const handleCardClick = useCallback(
     (cardId: string) => {
@@ -68,7 +77,7 @@ export default function MatchingGame({ items, title }: MatchingGameProps) {
         if (first.pairId === second.pairId && first.type !== second.type) {
           // Match found
           setJustMatched([firstId, secondId]);
-          setTimeout(() => {
+          resolveTimeoutRef.current = setTimeout(() => {
             setCards((prev) =>
               prev.map((c) =>
                 c.id === firstId || c.id === secondId
@@ -82,7 +91,7 @@ export default function MatchingGame({ items, title }: MatchingGameProps) {
         } else {
           // No match
           setShowMismatch(true);
-          setTimeout(() => {
+          resolveTimeoutRef.current = setTimeout(() => {
             setSelected([]);
             setShowMismatch(false);
           }, 1000);
@@ -93,6 +102,7 @@ export default function MatchingGame({ items, title }: MatchingGameProps) {
   );
 
   const handlePlayAgain = useCallback(() => {
+    clearResolveTimeout();
     setCards(buildCards(items));
     setSelected([]);
     setMoves(0);
@@ -101,7 +111,7 @@ export default function MatchingGame({ items, title }: MatchingGameProps) {
     setShowMismatch(false);
     setJustMatched([]);
     focusIndex.current = 0;
-  }, [items]);
+  }, [items, clearResolveTimeout]);
 
   // Keyboard navigation
   useEffect(() => {

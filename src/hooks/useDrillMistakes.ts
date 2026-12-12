@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { onStorageRestored } from '../utils/storageRestore';
 import type { DrillQuestion } from '../utils/drillTypes';
 import {
   addMistake,
@@ -73,6 +74,12 @@ function mistakesEqual(a: DrillMistake[], b: DrillMistake[]): boolean {
 
   return true;
 }
+
+// バックアップ復元(同一タブ)後はメモリのキャッシュを読み直す。
+onStorageRestored(() => {
+  storeState = loadMistakes();
+  notify();
+});
 
 function getSnapshot(): DrillMistake[] {
   return storeState;

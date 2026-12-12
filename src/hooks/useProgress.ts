@@ -1,4 +1,5 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { onStorageRestored } from '../utils/storageRestore';
 
 export interface LessonProgress {
   lessonId: string;
@@ -186,8 +187,22 @@ function saveProgress(data: ProgressData): void {
 export function useProgress() {
   const [progress, setProgress] = useState<ProgressData>(loadProgress);
 
+  // 復元で読み込んだ値そのものは書き戻さない(置き換えで消えたキーを作り直さない)。
+  const restoredRef = useRef<ProgressData | null>(null);
+
+  useEffect(
+    () =>
+      onStorageRestored(() => {
+        const restored = loadProgress();
+        restoredRef.current = restored;
+        setProgress(restored);
+      }),
+    [],
+  );
+
   // Persist every state change
   useEffect(() => {
+    if (progress === restoredRef.current) return;
     saveProgress(progress);
   }, [progress]);
 

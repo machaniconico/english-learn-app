@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Part1Question } from '../data/types';
 import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { percentage, scoreBarColor } from '../utils/quizScoreDisplay';
+import { shouldIgnoreQuizKey } from '../utils/drillShortcuts';
 
 interface Part1ListeningProps {
   questions: Part1Question[];
@@ -180,12 +181,7 @@ export default function Part1Listening({ questions }: Part1ListeningProps) {
   // Keyboard support
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      if (shouldIgnoreQuizKey(e)) return;
       if (finished) return;
 
       const key = e.key.toLowerCase();

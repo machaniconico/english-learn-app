@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { onStorageRestored } from '../utils/storageRestore';
 
 // 最後に開いた学習ページを localStorage に保存するキー。
 export const STORAGE_KEY = 'english-learn-last-activity';
@@ -43,6 +44,9 @@ function saveLast(item: LastActivity | null): void {
 // Layout 側で練習ページを開いた際に record し、Home 側で last を読んで再開カードを出す。
 export function useLastActivity() {
   const [last, setLast] = useState<LastActivity | null>(loadLast);
+
+  // 復元後はメモリの値を捨てて読み直す(古い値との一致で保存が省略されるのを防ぐ)。
+  useEffect(() => onStorageRestored(() => setLast(loadLast())), []);
 
   // item.path が '/' 始まりの文字列、item.label が非空文字列のときのみ保存・state 更新する。
   // それ以外は無視する。同じ path を連続記録しても問題ないが、値が変わらなければ

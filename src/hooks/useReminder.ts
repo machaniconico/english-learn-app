@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { evaluateReminder, type ReminderSettings } from '../utils/reminder';
 import { applyStreakBreak, loadProgress } from './useProgress';
+import { onStorageRestored } from '../utils/storageRestore';
 
 // 学習リマインダーの設定と通知発火を担うフック。
 // 通知判定の純粋ロジックは src/utils/reminder.ts の evaluateReminder に委譲し、
@@ -195,6 +196,12 @@ function updateSettings(patch: Partial<ReminderSettings>): void {
   }
   emit();
 }
+
+// バックアップ復元(同一タブ)後は、保存できず退避していた古い設定を捨てる。
+onStorageRestored(() => {
+  unsavedSettings = null;
+  emit();
+});
 
 function getPermissionSnapshot(): ReminderPermission {
   if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';

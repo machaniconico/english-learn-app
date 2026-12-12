@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { onStorageRestored } from '../utils/storageRestore';
 
 // テーマの選択モード。system は OS の prefers-color-scheme に追従する。
 export type Mode = 'light' | 'dark' | 'system';
@@ -113,6 +114,12 @@ function ensureSystemListener(): void {
   systemMediaQueryList = window.matchMedia(DARK_QUERY);
   systemMediaQueryList.addEventListener('change', handleSystemChange);
 }
+
+// バックアップ復元(同一タブ)後はテーマを読み直して適用する。
+onStorageRestored(() => {
+  syncStoreModeFromStorage();
+  notify();
+});
 
 function subscribe(listener: () => void): () => void {
   if (listeners.size === 0) {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReviewItem } from '../utils/reviewQueue';
 import AudioButton from './AudioButton';
+import { getWeakPointQuestionText } from '../pages/weakPointsCsv';
 
 interface DailyReviewProps {
   items: ReviewItem[];
@@ -64,6 +65,7 @@ export default function DailyReview({ items, onReviewSrs, onReviewWeak }: DailyR
   }
 
   const progress = (index / total) * 100;
+  const weakQuestion = current.kind === 'weak' ? getWeakPointQuestionText(current.weak) : '';
 
   return (
     <div className="w-full max-w-lg mx-auto">
@@ -120,6 +122,13 @@ export default function DailyReview({ items, onReviewSrs, onReviewWeak }: DailyR
             </p>
             {!flipped ? (
               <>
+                {weakQuestion &&
+                  (current.weak.type === 'dictation' ? (
+                    // ディクテーションは本文がそのまま正解なので、文字ではなく音声で出題する。
+                    <AudioButton text={weakQuestion} size="md" />
+                  ) : (
+                    <p className="text-lg font-semibold text-gray-800 dark:text-gray-100">{weakQuestion}</p>
+                  ))}
                 <p className="text-base text-gray-500 dark:text-gray-400">あなたの解答</p>
                 <p className="text-xl font-bold text-red-500 dark:text-red-400 line-through">
                   {current.weak.wrongAnswer || '（未解答）'}

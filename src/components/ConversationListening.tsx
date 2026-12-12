@@ -22,7 +22,9 @@ export default function ConversationListening({ conversations }: ConversationLis
   const [rate, setRate] = useState(1);
   const [hasPlayed, setHasPlayed] = useState(false);
 
-  const cancelRef = useRef(false);
+  // 再生の世代と行間タイマー。stop() で世代を進めると古い連鎖は何もしない。
+  const sequenceRef = useRef(0);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const current = conversations[convIndex];
   const currentQ = current.questions[qIndex];
@@ -31,12 +33,18 @@ export default function ConversationListening({ conversations }: ConversationLis
 
   const answeredSoFar = results.length;
 
+  const cancelSequence = useCallback(() => {
+    sequenceRef.current += 1;
+    if (timeoutRef.current !== null) clearTimeout(timeoutRef.current);
+    timeoutRef.current = null;
+  }, []);
+
   const stop = useCallback(() => {
+    cancelSequence();
     window.speechSynthesis.cancel();
     setPlaying(false);
     setPlayingLine(null);
-    cancelRef.current = true;
-  }, []);
+  }, [cancelSequence]);
 
   const speakText = useCallback(
     (text: string, opts?: { pitch?: number; voiceName?: string }, onEnd?: () => void) => {
@@ -65,7 +73,7 @@ export default function ConversationListening({ conversations }: ConversationLis
 
   const playConversation = useCallback(() => {
     stop();
-    cancelRef.current = false;
+    const sequence = sequenceRef.current;
     setPlaying(true);
     setHasPlayed(true);
 
@@ -81,7 +89,8 @@ export default function ConversationListening({ conversations }: ConversationLis
     };
 
     const playNext = () => {
-      if (cancelRef.current || idx >= lines.length) {
+      if (sequence !== sequenceRef.current) return;
+      if (idx >= lines.length) {
         setPlaying(false);
         setPlayingLine(null);
         return;
@@ -92,9 +101,9 @@ export default function ConversationListening({ conversations }: ConversationLis
       const line = lines[lineIdx];
       const voice = speakerVoice(line.speaker);
       speakText(line.text, voice, () => {
-        if (cancelRef.current) return;
+        if (sequence !== sequenceRef.current) return;
         setPlayingLine(null);
-        setTimeout(playNext, 500);
+        timeoutRef.current = setTimeout(playNext, 500);
       });
     };
 
@@ -154,9 +163,10 @@ export default function ConversationListening({ conversations }: ConversationLis
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      cancelSequence();
       window.speechSynthesis.cancel();
     };
-  }, []);
+  }, [cancelSequence]);
 
   // Results screen
   if (finished) {

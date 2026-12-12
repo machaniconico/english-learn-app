@@ -21,21 +21,26 @@ export const WEAKPOINTS_CSV_HEADER = [
 // WeakPointsPage のカード表示と CSV で同じ文字列を使うため、ここに集約する。
 // question が無い / どの形状にも当てはまらない場合は空文字を返す。
 export function getWeakPointQuestionText(wp: WeakPoint): string {
-  const q = wp.question as Record<string, unknown>;
+  const q = wp.question as Record<string, unknown> | null | undefined;
   if (!q) return '';
 
-  // fill-in-blank: sentence with blank
+  // 実データ型(data/types.ts)のプロパティを最優先する。
+  // FillInBlankQuestion / ErrorCorrectionQuestion / DictationItem
   if (typeof q.sentence === 'string') return q.sentence;
-  // error-correction: sentence with error
-  if (typeof q.errorSentence === 'string') return q.errorSentence;
-  // part1/part2: question text or description
+  // Part1Question
+  if (typeof q.scenario === 'string') return q.scenario;
+  // Part2Question
   if (typeof q.question === 'string') return q.question;
-  if (typeof q.description === 'string') return q.description;
-  // dictation: the text to hear
-  if (typeof q.text === 'string') return q.text;
-  // reorder: japanese hint or english answer
+  // PhraseItem は japanese も持つので、pronunciation の有無で見分けて english を返す。
+  if (typeof q.pronunciation === 'string' && typeof q.english === 'string') return q.english;
+  // ReorderQuestion
   if (typeof q.japanese === 'string') return q.japanese;
   if (typeof q.english === 'string') return q.english;
+
+  // 旧形式で保存されたデータ向けの後方互換フォールバック
+  if (typeof q.errorSentence === 'string') return q.errorSentence;
+  if (typeof q.description === 'string') return q.description;
+  if (typeof q.text === 'string') return q.text;
 
   return '';
 }
