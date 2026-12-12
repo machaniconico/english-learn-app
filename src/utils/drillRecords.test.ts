@@ -145,4 +145,19 @@ describe('drillRecords', () => {
     expect(formatElapsedMs(60_000)).toBe('1分');
     expect(formatElapsedMs(75_000)).toBe('1分15秒');
   });
+
+  it.each(['quick-5', 'ta-60', 'ta-120'] as const)(
+    '%s の全問不正解は初回でも自己ベストにしない',
+    (mode) => {
+      const zero = recordDrillSession(
+        createEmptyDrillRecords(),
+        makeEntry({ mode, correct: 0, accuracy: 0, maxCombo: 0 }),
+      );
+      expect(zero.isNewBest).toBe(false);
+      expect(zero.isNewComboBest).toBe(false);
+      expect(zero.next.quickBests).toEqual({});
+      expect(zero.next.timeAttackBests).toEqual({});
+      expect(zero.next.history).toHaveLength(1);
+    },
+  );
 });

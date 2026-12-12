@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import ListeningQuiz from '../components/ListeningQuiz';
 import ContentLoading from '../components/ContentLoading';
 import { useSection } from '../hooks/useSection';
+import { isDrillablePhraseSource } from '../utils/drillablePhrases';
 
 export default function QuizPage() {
   const { sectionId, categoryId, lessonId } = useParams<{
@@ -13,9 +14,12 @@ export default function QuizPage() {
 
   const section = useSection(sectionId);
 
-  // 同レッスンに同形式の誤答が足りないときの補充元(同セクション全項目)。
+  // 同レッスンに同形式の誤答が足りないときの補充元(同セクションの出題対象カテゴリの全項目)。
   const sectionItems = useMemo(
-    () => section?.categories.flatMap((c) => c.lessons.flatMap((l) => l.items)),
+    () =>
+      section?.categories
+        .filter((c) => isDrillablePhraseSource(section.id, c.id))
+        .flatMap((c) => c.lessons.flatMap((l) => l.items)),
     [section],
   );
 
@@ -42,6 +46,23 @@ export default function QuizPage() {
   }
 
   const lessonPath = `/section/${sectionId}/${categoryId}/${lessonId}`;
+
+  if (!isDrillablePhraseSource(section.id, category.id) || lesson.items.length === 0) {
+    return (
+      <div className="text-center py-20">
+        <p className="text-4xl mb-4">📭</p>
+        <p className="text-gray-500 dark:text-gray-400 text-lg">
+          このレッスンはリスニングクイズ対象外です。
+        </p>
+        <Link
+          to={lessonPath}
+          className="mt-6 inline-block text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 transition-colors"
+        >
+          &larr; レッスンに戻る
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div>

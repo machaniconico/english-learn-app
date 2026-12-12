@@ -550,4 +550,60 @@ describe('DrillMode', () => {
       vi.useRealTimers();
     }
   });
+
+  it('難易度とジャンルを変えると表示中の問題を即座に引き直し、セレクタのフォーカスは奪わない', async () => {
+    await renderReady('vocab', 'beginner');
+
+    const difficulty = screen.getByLabelText('難易度');
+    fireEvent.change(difficulty, { target: { value: 'expert' } });
+    expect(screen.getByText('単語 / 満点レベル')).toBeInTheDocument();
+
+    const genre = screen.getByLabelText('ジャンル');
+    genre.focus();
+    fireEvent.change(genre, { target: { value: 'listening' } });
+    expect(screen.getByText('リスニング / 満点レベル')).toBeInTheDocument();
+    expect(document.activeElement).toBe(genre);
+  });
+
+  it('回答後に条件を変えると回答状態とフィードバックをリセットして回答できる', async () => {
+    await renderReady('vocab', 'beginner');
+    answerCurrent();
+
+    fireEvent.change(screen.getByLabelText('難易度'), { target: { value: 'expert' } });
+
+    expect(screen.queryByRole('button', { name: '次の問題 →' })).not.toBeInTheDocument();
+    answerCurrent();
+    expect(screen.getByLabelText(/今回 2問中\d問正解/)).toBeInTheDocument();
+  });
+
+  it('クイック最終問題の回答後は引き直さず設問数を超えない', async () => {
+    await renderReadyQuick('5');
+    for (let i = 0; i < 4; i++) answerAndAdvance();
+    answerCurrent();
+
+    fireEvent.change(screen.getByLabelText('難易度'), { target: { value: 'expert' } });
+
+    expect(screen.getByText('単語 / 初級')).toBeInTheDocument();
+    expect(screen.getByLabelText(/今回 5問中\d問正解/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /結果/ })).toBeInTheDocument();
+  });
+
+  it('タイムアタック中に条件を変えても残り時間は巻き戻らない', () => {
+    vi.useFakeTimers();
+    setPrefs('vocab', 'beginner', 'off', 'ta-60');
+    render(<DrillMode rand={zeroRand} />);
+    fireEvent.click(screen.getByRole('button', { name: /スタート/ }));
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+
+    fireEvent.change(screen.getByLabelText('難易度'), { target: { value: 'expert' } });
+
+    expect(screen.getByText('単語 / 満点レベル')).toBeInTheDocument();
+    expect(screen.getByLabelText('タイムアタック残り時間 30秒')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByRole('heading', { name: 'タイムアタック結果（60秒）' })).toBeInTheDocument();
+  });
 });

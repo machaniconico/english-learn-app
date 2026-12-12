@@ -10,21 +10,28 @@ interface SentenceReorderProps {
 
 export default function SentenceReorder({ questions }: SentenceReorderProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [pool, setPool] = useState<string[]>([]);
-  const [answer, setAnswer] = useState<string[]>([]);
+  // pool と answer は語の移動で同時に変わるため 1 つの state にまとめ、純粋な updater で更新する
+  // (updater 内で別 setState を呼ぶと StrictMode の二重実行で語が二重追加される)。
+  const [board, setBoard] = useState<{ pool: string[]; answer: string[] }>({ pool: [], answer: [] });
+  const { pool, answer } = board;
   const [checked, setChecked] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [shaking, setShaking] = useState(false);
   const [hintUsed, setHintUsed] = useState(false);
-  const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
-  const [results, setResults] = useState<{ question: ReorderQuestion; correct: boolean }[]>([]);
+  // results は現在の questions 内の添字(index)ごとに1件。question.id は重複しうるのでキーにしない。
+  const [results, setResults] = useState<{ index: number; question: ReorderQuestion; correct: boolean }[]>([]);
+  // restartCount は、1問構成のように index が変わらない restart でも盤面を初期化するための世代番号。
+  const [restartCount, setRestartCount] = useState(0);
 
   const currentQuestion = questions[currentIndex];
+  // score は results から導出し、再挑戦でも二重計上しない。
+  const score = results.filter((r) => r.correct).length;
 
   // Build a shuffled pool whose order differs from the correct order.
   const buildPool = useCallback((idx: number) => {
     const q = questions[idx];
+    if (!q) return [];
     let shuffled = shuffleArray(q.words);
     // Ensure shuffled order differs from correct order
     let attempts = 0;
@@ -35,47 +42,52 @@ export default function SentenceReorder({ questions }: SentenceReorderProps) {
     return shuffled;
   }, [questions]);
 
-  // Reset interactive state when the question changes, derived during render
-  // (React's "adjusting state when a prop changes" pattern) instead of via an
-  // effect + setState, which keeps the reset synchronous and reshuffle-free.
-  const [initializedIndex, setInitializedIndex] = useState(-1);
-  if (initializedIndex !== currentIndex) {
-    setInitializedIndex(currentIndex);
-    setPool(buildPool(currentIndex));
-    setAnswer([]);
-    setChecked(false);
-    setIsCorrect(false);
-    setShaking(false);
-    setHintUsed(false);
-  }
-
-  // Re-initialize the current question (used by the retry button).
+  // 問題セットのシグネチャ(ID と語の並び)。参照が変わっても内容が同じなら同一セッションとみなす。
+  const questionsKey = questions.map((q) => `${q.id}\0${q.words.join('\x1f')}`).join('\n');
+  const [prevQuestionsKey, setPrevQuestionsKey] = useState(questionsKey);
+  // 盤面を初期化済みの「世代:問題 index」。null は未初期化(初回レンダー)。
+  const [initializedKey, setInitializedKey] = useState<string | null>(null);
+  // 1問ぶんの回答状態を初期化する(問題切替・セッションリセット・再挑戦で共用)。
   const initQuestion = useCallback((idx: number) => {
-    setPool(buildPool(idx));
-    setAnswer([]);
+    setBoard({ pool: buildPool(idx), answer: [] });
     setChecked(false);
     setIsCorrect(false);
     setShaking(false);
     setHintUsed(false);
   }, [buildPool]);
+  // レンダー中に同期でリセットする(React の "storing information from previous renders" パターン)。
+  // effect でのリセットと違い、旧セッション・旧問題の状態を1フレームも描画しない。
+  if (prevQuestionsKey !== questionsKey) {
+    // 問題セットが変わったらセッション全体(進捗・結果・終了状態・盤面)を作り直す。
+    setPrevQuestionsKey(questionsKey);
+    setCurrentIndex(0);
+    setFinished(false);
+    setResults([]);
+    setInitializedKey(`${restartCount}:0`);
+    initQuestion(0);
+  } else if (initializedKey !== `${restartCount}:${currentIndex}`) {
+    // 同じセッション内で問題が進んだ / restart されたら、その問題の盤面だけ作り直す。
+    setInitializedKey(`${restartCount}:${currentIndex}`);
+    initQuestion(currentIndex);
+  }
 
   const handlePickWord = useCallback((index: number) => {
     if (checked) return;
-    setPool((prev) => {
-      const next = [...prev];
-      const [word] = next.splice(index, 1);
-      setAnswer((a) => [...a, word]);
-      return next;
+    setBoard((prev) => {
+      if (index < 0 || index >= prev.pool.length) return prev;
+      const nextPool = [...prev.pool];
+      const [word] = nextPool.splice(index, 1);
+      return { pool: nextPool, answer: [...prev.answer, word] };
     });
   }, [checked]);
 
   const handleRemoveWord = useCallback((index: number) => {
     if (checked) return;
-    setAnswer((prev) => {
-      const next = [...prev];
-      const [word] = next.splice(index, 1);
-      setPool((p) => [...p, word]);
-      return next;
+    setBoard((prev) => {
+      if (index < 0 || index >= prev.answer.length) return prev;
+      const nextAnswer = [...prev.answer];
+      const [word] = nextAnswer.splice(index, 1);
+      return { pool: [...prev.pool, word], answer: nextAnswer };
     });
   }, [checked]);
 
@@ -85,15 +97,17 @@ export default function SentenceReorder({ questions }: SentenceReorderProps) {
     setChecked(true);
     setIsCorrect(correct);
 
-    if (correct) {
-      setScore((s) => s + 1);
-    } else {
+    if (!correct) {
       setShaking(true);
       setTimeout(() => setShaking(false), 600);
     }
 
-    setResults((prev) => [...prev, { question: currentQuestion, correct }]);
-  }, [answer, currentQuestion]);
+    // 再挑戦(handleRetry)後の採点は、同じ問題の前回結果を差し替える。
+    setResults((prev) => [
+      ...prev.filter((r) => r.index !== currentIndex),
+      { index: currentIndex, question: currentQuestion, correct },
+    ]);
+  }, [answer, currentQuestion, currentIndex]);
 
   const handleNext = useCallback(() => {
     const nextIndex = currentIndex + 1;
@@ -111,30 +125,28 @@ export default function SentenceReorder({ questions }: SentenceReorderProps) {
   const handleRestart = useCallback(() => {
     setFinished(false);
     setCurrentIndex(0);
-    setScore(0);
     setResults([]);
+    setRestartCount((n) => n + 1);
   }, []);
 
   const handleHint = useCallback(() => {
     if (checked || hintUsed) return;
     const firstWord = currentQuestion.words[0];
     // If the first correct word is still in the pool, move it to answer
-    const poolIdx = pool.indexOf(firstWord);
-    if (poolIdx !== -1 && answer.length === 0) {
-      setPool((prev) => {
-        const next = [...prev];
-        next.splice(poolIdx, 1);
-        return next;
-      });
-      setAnswer([firstWord]);
-    }
+    setBoard((prev) => {
+      const poolIdx = prev.pool.indexOf(firstWord);
+      if (poolIdx === -1 || prev.answer.length !== 0) return prev;
+      const nextPool = [...prev.pool];
+      nextPool.splice(poolIdx, 1);
+      return { pool: nextPool, answer: [firstWord] };
+    });
     setHintUsed(true);
-  }, [checked, hintUsed, currentQuestion, pool, answer]);
+  }, [checked, hintUsed, currentQuestion]);
 
   // Keyboard: Enter to check or next
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (finished) return;
+      if (finished || !currentQuestion) return;
       if (e.key === 'Enter') {
         e.preventDefault();
         if (checked) {
@@ -147,6 +159,14 @@ export default function SentenceReorder({ questions }: SentenceReorderProps) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [checked, finished, answer, currentQuestion, handleCheck, handleNext]);
+
+  if (!currentQuestion) {
+    return (
+      <p className="text-center text-gray-500 dark:text-gray-400 py-10">
+        並べ替え問題がありません。
+      </p>
+    );
+  }
 
   // Results screen
   if (finished) {
@@ -203,7 +223,7 @@ export default function SentenceReorder({ questions }: SentenceReorderProps) {
               <div className="space-y-4">
                 {mistakes.map((result) => (
                   <div
-                    key={result.question.id}
+                    key={result.index}
                     className="border rounded-xl p-4 bg-red-50 dark:bg-red-900/40 border-red-200 dark:border-red-800"
                   >
                     <p className="text-sm text-gray-700 dark:text-gray-300 mb-1">

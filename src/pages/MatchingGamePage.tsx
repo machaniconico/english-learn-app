@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useSection, useAllSections } from '../hooks/useSection';
 import ContentLoading from '../components/ContentLoading';
 import MatchingGame from '../components/MatchingGame';
+import { isDrillablePhraseSource } from '../utils/drillablePhrases';
 
 function Play({
   sectionId,
@@ -24,6 +25,23 @@ function Play({
         <p className="text-4xl mb-4">😥</p>
         <p className="text-gray-500 dark:text-gray-400 text-lg">
           カテゴリが見つかりませんでした。
+        </p>
+        <Link
+          to="/matching"
+          className="mt-6 inline-block text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 transition-colors"
+        >
+          &larr; カテゴリ一覧に戻る
+        </Link>
+      </div>
+    );
+  }
+
+  if (!isDrillablePhraseSource(section.id, category.id)) {
+    return (
+      <div className="text-center py-20">
+        <p className="text-4xl mb-4">📭</p>
+        <p className="text-gray-500 dark:text-gray-400 text-lg">
+          このカテゴリはマッチングゲーム対象外です。
         </p>
         <Link
           to="/matching"
@@ -136,6 +154,7 @@ function List() {
         {sections.map((section) => {
           const playableCategories = section.categories.filter(
             (cat) =>
+              isDrillablePhraseSource(section.id, cat.id) &&
               cat.lessons.flatMap((l) => l.items).length >= 2
           );
           if (playableCategories.length === 0) return null;

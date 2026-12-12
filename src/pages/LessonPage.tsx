@@ -6,6 +6,7 @@ import SRSButton from '../components/SRSButton';
 import ContentLoading from '../components/ContentLoading';
 import { useStudyTimer } from '../hooks/useStudyTimer';
 import { useSection } from '../hooks/useSection';
+import { isDrillablePhraseSource } from '../utils/drillablePhrases';
 
 export default function LessonPage() {
   const { sectionId, categoryId, lessonId } = useParams<{
@@ -48,6 +49,7 @@ export default function LessonPage() {
   }
 
   const basePath = `/section/${sectionId}/${categoryId}/${lessonId}`;
+  const canQuiz = isDrillablePhraseSource(section.id, category.id) && lesson.items.length > 0;
   const progress = lesson.items.length > 0
     ? Math.round((listenedIds.size / lesson.items.length) * 100)
     : 0;
@@ -189,13 +191,15 @@ export default function LessonPage() {
           <span className="text-xl">🃏</span>
           フラッシュカードで練習
         </Link>
-        <Link
-          to={`${basePath}/quiz`}
-          className="flex-1 flex items-center justify-center gap-2 px-6 py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-bold text-base hover:from-emerald-600 hover:to-emerald-700 transition-all shadow-sm hover:shadow-md"
-        >
-          <span className="text-xl">🎧</span>
-          リスニングクイズ
-        </Link>
+        {canQuiz && (
+          <Link
+            to={`${basePath}/quiz`}
+            className="flex-1 flex items-center justify-center gap-2 px-6 py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-bold text-base hover:from-emerald-600 hover:to-emerald-700 transition-all shadow-sm hover:shadow-md"
+          >
+            <span className="text-xl">🎧</span>
+            リスニングクイズ
+          </Link>
+        )}
       </div>
     </div>
   );

@@ -282,6 +282,8 @@ export default function DrillMode({
   const questionCardRef = useRef<HTMLDivElement>(null);
   // 初回マウントでは勝手にフォーカスを奪わない(以降の設問切り替え時のみ移す)。
   const isFirstQuestionRef = useRef(true);
+  // セレクタ操作で引き直した問題。フォーカスをセレクタから奪わないために使う。
+  const filterRedrawnQuestionRef = useRef<DrillQuestion | null>(null);
   // Enter は window リスナーとボタン既定動作の双方から発火しうるため、二重前進を防ぐ。
   const advancingRef = useRef(false);
 
@@ -350,10 +352,12 @@ export default function DrillMode({
     saveDrillStats(stats);
   }, [stats]);
 
-  // 空プールで出題が止まった場合、セレクタ変更時に新しい条件で即座に出題を再開する。
-  const recoverFromEmptyPool = useCallback(
+  // 難易度・ジャンルを変えたら、表示中の問題を新しい条件で即座に引き直す(空プールからの復帰も兼ねる)。
+  // 待機・結果画面は次の開始時に新条件で出題するので対象外。
+  // クイックの最終問題に回答済みなら、設問数を超えないよう解説を残して結果画面へ進ませる。
+  const redrawQuestion = useCallback(
     (nextGenre: DrillGenreSelection, nextDifficulty: DrillDifficulty) => {
-      if (phase !== 'active' || currentQuestion !== null) return;
+      if (phase !== 'active' || quickComplete) return;
       const result = resolveNextQuestion(
         nextGenre,
         nextDifficulty,
@@ -362,15 +366,16 @@ export default function DrillMode({
         stats.byGenreDifficulty,
         rand,
       );
-      if (!result) return;
       completedQuestionIdRef.current = null;
-      setCurrentQuestion(result.question);
+      filterRedrawnQuestionRef.current = result?.question ?? null;
+      setCurrentQuestion(result?.question ?? null);
       setSelectedIndex(null);
       setTimedOut(false);
-      setRemainingSeconds(timerDuration > 0 ? timerDuration : null);
-      setRecent(result.recent);
+      setTaFeedback(null);
+      setRemainingSeconds(result && timerDuration > 0 ? timerDuration : null);
+      if (result) setRecent(result.recent);
     },
-    [currentQuestion, phase, rand, recent, stats.byGenre, stats.byGenreDifficulty, timerDuration],
+    [phase, quickComplete, rand, recent, stats.byGenre, stats.byGenreDifficulty, timerDuration],
   );
 
   // リスニング問題は出題された瞬間に読み上げる。回答前は英文を画面に出さない。
@@ -384,9 +389,9 @@ export default function DrillMode({
       const nextDifficulty = event.target.value as DrillDifficulty;
       setDifficulty(nextDifficulty);
       persistDrillPrefs({ genre: genreSelection, difficulty: nextDifficulty, timer }, sessionLength);
-      recoverFromEmptyPool(genreSelection, nextDifficulty);
+      redrawQuestion(genreSelection, nextDifficulty);
     },
-    [genreSelection, recoverFromEmptyPool, sessionLength, timer],
+    [genreSelection, redrawQuestion, sessionLength, timer],
   );
 
   const handleGenreChange = useCallback(
@@ -394,9 +399,9 @@ export default function DrillMode({
       const nextGenre = event.target.value as DrillGenreSelection;
       setGenreSelection(nextGenre);
       persistDrillPrefs({ genre: nextGenre, difficulty, timer }, sessionLength);
-      recoverFromEmptyPool(nextGenre, difficulty);
+      redrawQuestion(nextGenre, difficulty);
     },
-    [difficulty, recoverFromEmptyPool, sessionLength, timer],
+    [difficulty, redrawQuestion, sessionLength, timer],
   );
 
   const handleTimerChange = useCallback(
@@ -571,6 +576,11 @@ export default function DrillMode({
     return () => window.clearInterval(intervalId);
   }, [answered, currentQuestion, phase, timerDuration, completeCurrentQuestion]);
 
+  const finishTimeAttackRef = useRef(finishTimeAttack);
+  useEffect(() => {
+    finishTimeAttackRef.current = finishTimeAttack;
+  }, [finishTimeAttack]);
+
   // タイムアタック全体のカウントダウン。0秒になったら即座に結果画面へ遷移する。
   useEffect(() => {
     if (phase !== 'active' || !isTimeAttack || taTotalSeconds === 0) return;
@@ -581,12 +591,12 @@ export default function DrillMode({
       setTaRemainingSeconds(remaining);
       if (remaining <= 0) {
         window.clearInterval(intervalId);
-        finishTimeAttack();
+        finishTimeAttackRef.current();
       }
     }, 1000);
 
     return () => window.clearInterval(intervalId);
-  }, [finishTimeAttack, isTimeAttack, phase, taTotalSeconds]);
+  }, [isTimeAttack, phase, taTotalSeconds]);
 
   const finishQuickSession = useCallback(() => {
     const elapsedMs =
@@ -686,6 +696,7 @@ export default function DrillMode({
       isFirstQuestionRef.current = false;
       return;
     }
+    if (filterRedrawnQuestionRef.current === currentQuestion) return;
     questionCardRef.current?.focus();
   }, [currentQuestion, phase]);
 

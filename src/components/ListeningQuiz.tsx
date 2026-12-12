@@ -23,15 +23,33 @@ interface QuizState {
 
 const TOTAL_QUESTIONS = 10;
 
-export default function ListeningQuiz({ items, fallbackItems }: ListeningQuizProps) {
-  const { speak, stop, speaking } = useSpeechSynthesis();
+function buildQuestionPool(items: PhraseItem[]): PhraseItem[] {
+  return shuffleArray(items).slice(0, TOTAL_QUESTIONS);
+}
 
-  const totalQuestions = useMemo(
-    () => Math.min(TOTAL_QUESTIONS, items.length),
-    [items.length]
+export default function ListeningQuiz({ items, fallbackItems }: ListeningQuizProps) {
+  // 出題内容が変わったらセッションを作り直す。配列の参照だけが変わった場合は進行を保つ。
+  const itemsKey = useMemo(
+    () => JSON.stringify(items.map((item) => [item.id, item.english, item.japanese])),
+    [items],
   );
 
-  const questionPool = useMemo(() => shuffleArray(items).slice(0, totalQuestions), [items, totalQuestions]);
+  if (items.length === 0) {
+    return (
+      <p className="text-center text-gray-500 dark:text-gray-400 py-10">
+        出題できる問題がありません。
+      </p>
+    );
+  }
+
+  return <ListeningQuizSession key={itemsKey} items={items} fallbackItems={fallbackItems} />;
+}
+
+function ListeningQuizSession({ items, fallbackItems }: ListeningQuizProps) {
+  const { speak, stop, speaking } = useSpeechSynthesis();
+
+  const [questionPool, setQuestionPool] = useState(() => buildQuestionPool(items));
+  const totalQuestions = questionPool.length;
 
   const [state, setState] = useState<QuizState>(() => {
     const firstItem = questionPool[0];
@@ -109,7 +127,8 @@ export default function ListeningQuiz({ items, fallbackItems }: ListeningQuizPro
 
   const handleRestart = () => {
     setFinished(false);
-    const newPool = shuffleArray(items).slice(0, totalQuestions);
+    const newPool = buildQuestionPool(items);
+    setQuestionPool(newPool);
     const firstItem = newPool[0];
     const distractors = pickDistractors(items, firstItem.id, 3, fallbackItems);
     const options = shuffleArray([firstItem.japanese, ...distractors]);

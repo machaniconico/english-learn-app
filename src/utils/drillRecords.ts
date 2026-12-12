@@ -147,9 +147,11 @@ function timeAttackKeyFromMode(mode: DrillSessionMode): TimeAttackKey | null {
 }
 
 function isBetterQuickBest(
-  candidate: { accuracy: number; elapsedMs: number },
+  candidate: { correct: number; accuracy: number; elapsedMs: number },
   current: QuickBestRecord | undefined,
 ): boolean {
+  // 全問不正解は初回でも自己ベストにしない。
+  if (candidate.correct <= 0) return false;
   if (!current) return true;
   if (candidate.accuracy !== current.accuracy) {
     return candidate.accuracy > current.accuracy;
@@ -161,6 +163,7 @@ function isBetterTimeAttackBest(
   candidate: { correct: number; accuracy: number },
   current: TimeAttackBestRecord | undefined,
 ): boolean {
+  if (candidate.correct <= 0) return false;
   if (!current) return true;
   if (candidate.correct !== current.correct) {
     return candidate.correct > current.correct;

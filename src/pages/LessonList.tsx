@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useSection } from '../hooks/useSection';
 import ContentLoading from '../components/ContentLoading';
+import { isDrillablePhraseSource } from '../utils/drillablePhrases';
 
 export default function LessonList() {
   const { sectionId, categoryId } = useParams<{
@@ -32,6 +33,7 @@ export default function LessonList() {
   }
 
   const basePath = `/section/${sectionId}/${categoryId}`;
+  const drillable = isDrillablePhraseSource(section.id, category.id);
 
   return (
     <div>
@@ -100,13 +102,15 @@ export default function LessonList() {
                 <span>🃏</span>
                 カード
               </Link>
-              <Link
-                to={`${basePath}/${lesson.id}/quiz`}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-gray-800 text-emerald-600 dark:text-emerald-300 text-sm font-medium border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-900/40 transition-colors"
-              >
-                <span>🎧</span>
-                クイズ
-              </Link>
+              {drillable && lesson.items.length > 0 && (
+                <Link
+                  to={`${basePath}/${lesson.id}/quiz`}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white dark:bg-gray-800 text-emerald-600 dark:text-emerald-300 text-sm font-medium border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-900/40 transition-colors"
+                >
+                  <span>🎧</span>
+                  クイズ
+                </Link>
+              )}
             </div>
           </div>
         ))}
