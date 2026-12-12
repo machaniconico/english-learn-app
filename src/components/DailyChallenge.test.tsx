@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
 import { renderWithRouter, screen, fireEvent, within, act } from '../test/test-utils';
+import { sections } from '../data/sections';
 import DailyChallenge from './DailyChallenge';
 
 expect.extend(matchers);
@@ -313,6 +314,85 @@ describe('DailyChallenge', () => {
     expect(screen.getByText('1/5 完了')).toBeTruthy();
     card = expandChallenge('Word of the Day');
     expect(within(card).queryByRole('button', { name: '覚えた！' })).toBeNull();
+  });
+
+  it('never uses grammar or TOEIC explanation cards for translation and listening', () => {
+    const entries = sections.flatMap(section =>
+      section.categories.flatMap(category =>
+        category.lessons.flatMap(lesson =>
+          lesson.items.map(item => ({
+            item,
+            excluded: section.id === 'grammar' || category.id === 'toeic-p5g' || category.id === 'toeic-lst',
+          })),
+        ),
+      ),
+    );
+    const kept = new Set(entries.filter(e => !e.excluded).map(e => e.item.japanese));
+    const excludedOnly = new Set(
+      entries.filter(e => e.excluded && !kept.has(e.item.japanese)).map(e => e.item.japanese),
+    );
+    const leaked: string[] = [];
+
+    vi.useFakeTimers();
+    for (let day = 0; day < 60; day += 1) {
+      vi.setSystemTime(new Date(2026, 0, 1 + day, 12));
+      localStorage.clear();
+      const view = renderWithRouter(<DailyChallenge />);
+
+      const translation = expandChallenge('Translation Quiz');
+      const prompt = within(translation).getByText('次の日本語を英語に翻訳してください：').nextElementSibling;
+      const listening = expandChallenge('Listening Challenge');
+      const texts = [prompt, ...getOptionButtons(listening)].map(element => element?.textContent ?? '');
+
+      leaked.push(...texts.filter(text => excludedOnly.has(text)));
+      view.unmount();
+    }
+
+    expect(leaked).toEqual([]);
+  });
+
+  it('never quizzes grammar explanation cards when only the grammar section exists', () => {
+    const original = [...sections];
+    const grammar = original.find(section => section.id === 'grammar');
+    if (!grammar) throw new Error('grammar section not found');
+    const grammarTexts = new Set(
+      grammar.categories.flatMap(category =>
+        category.lessons.flatMap(lesson => lesson.items.flatMap(item => [item.japanese, item.english])),
+      ),
+    );
+
+    try {
+      sections.splice(0, sections.length, grammar);
+      renderWithRouter(<DailyChallenge />);
+
+      for (const title of ['Translation Quiz', 'Listening Challenge', 'Idiom of the Day']) {
+        const card = expandChallenge(title);
+        expect(within(card).getByText('出題できるフレーズがありません。')).toBeTruthy();
+        expect(within(card).queryByLabelText('英語の訳を入力')).toBeNull();
+        expect(getOptionButtons(card)).toEqual([]);
+        const leaked = Array.from(card.querySelectorAll('*'))
+          .map(element => element.textContent ?? '')
+          .filter(text => grammarTexts.has(text));
+        expect(leaked).toEqual([]);
+      }
+    } finally {
+      sections.splice(0, sections.length, ...original);
+    }
+  });
+
+  it('shows an empty message instead of crashing when there are no sections', () => {
+    const original = [...sections];
+
+    try {
+      sections.splice(0, sections.length);
+      renderWithRouter(<DailyChallenge />);
+
+      for (const title of ['Translation Quiz', 'Listening Challenge', 'Idiom of the Day']) {
+        expect(within(expandChallenge(title)).getByText('出題できるフレーズがありません。')).toBeTruthy();
+      }
+    } finally {
+      sections.splice(0, sections.length, ...original);
+    }
   });
 
   it('has no axe accessibility violations', async () => {

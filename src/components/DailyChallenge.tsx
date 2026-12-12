@@ -3,8 +3,9 @@ import { dictionary } from '../data/dictionary';
 import { sections } from '../data/sections';
 import { fillInBlankSets } from '../data/toeic/fill-in-blank';
 import AudioButton from './AudioButton';
-import type { PhraseItem } from '../data/types';
+import type { PhraseItem, Section } from '../data/types';
 import { buildListeningOptions } from '../utils/listeningQuiz';
+import { isDrillablePhraseSource } from '../utils/drillablePhrases';
 
 // --- Seeded random based on date string ---
 function seededRandom(seed: string) {
@@ -24,11 +25,17 @@ function getTodayString(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-// --- Gather all phrase items from all sections ---
+// --- Gather quizzable phrase items (explanation-only cards are excluded) ---
+function getDrillablePhraseItems(section: Section): PhraseItem[] {
+  return section.categories
+    .filter(category => isDrillablePhraseSource(section.id, category.id))
+    .flatMap(category => category.lessons.flatMap(lesson => lesson.items));
+}
+
+// Never falls back to explanation-only cards: an empty pool renders
+// "出題できるフレーズがありません。" instead of quizzing excluded items.
 function getAllPhraseItems(): PhraseItem[] {
-  return sections.flatMap(section =>
-    section.categories.flatMap(category => category.lessons.flatMap(lesson => lesson.items)),
-  );
+  return sections.flatMap(getDrillablePhraseItems);
 }
 
 // --- Gather idiom items ---
@@ -204,11 +211,14 @@ export default function DailyChallenge({ onProgressChange }: DailyChallengeProps
     const listenIndex = Math.floor(rng() * allPhrases.length);
     const correctPhrase = allPhrases[listenIndex];
     // Wrong options: same section first, closest in form to the correct answer
-    const sameSection = sections.find(sec => sec.categories.some(cat => cat.lessons.some(l => l.items.some(i => i.id === correctPhrase.id))));
-    const sameSectionPhrases = sameSection
-      ? sameSection.categories.flatMap(cat => cat.lessons.flatMap(l => l.items))
-      : allPhrases;
-    const { options: listeningOptions, correctIndex: correctPos } = buildListeningOptions(correctPhrase, sameSectionPhrases, allPhrases, rng);
+    const sameSection = correctPhrase
+      ? sections.find(sec => sec.categories.some(cat => cat.lessons.some(l => l.items.some(i => i.id === correctPhrase.id))))
+      : undefined;
+    const drillableInSection = sameSection ? getDrillablePhraseItems(sameSection) : [];
+    const sameSectionPhrases = drillableInSection.length > 0 ? drillableInSection : allPhrases;
+    const { options: listeningOptions, correctIndex: correctPos } = correctPhrase
+      ? buildListeningOptions(correctPhrase, sameSectionPhrases, allPhrases, rng)
+      : { options: [], correctIndex: 0 };
 
     const listening: ListeningChallenge = {
       type: 'listening',
@@ -291,6 +301,14 @@ export default function DailyChallenge({ onProgressChange }: DailyChallengeProps
 
   // --- Render challenge content ---
   function renderChallenge(challenge: Challenge, index: number) {
+    // Phrase-based cards have nothing to show when the sections hold no items at all
+    const isEmpty =
+      ((challenge.type === 'translation' || challenge.type === 'listening') && !challenge.phrase) ||
+      (challenge.type === 'idiom' && !challenge.idiom);
+    if (isEmpty) {
+      return <p className="text-sm text-gray-500 dark:text-gray-400">出題できるフレーズがありません。</p>;
+    }
+
     switch (challenge.type) {
       case 'word': {
         const { word } = challenge;

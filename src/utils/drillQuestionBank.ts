@@ -5,6 +5,7 @@ import { sections } from '../data/sections'
 import { fillInBlankSets } from '../data/toeic/fill-in-blank'
 import type { DictionaryEntry, FillInBlankQuestion, PhraseItem } from '../data/types'
 import { shuffleWith } from './dailyQuizSelect'
+import { isDrillablePhraseSource } from './drillablePhrases'
 import { pickShapedDistractors } from './optionShape'
 import type { DrillDifficulty, DrillGenre, DrillQuestion } from './drillTypes'
 
@@ -52,17 +53,19 @@ export function inferSectionDifficulty(
 
 function getSectionPhraseSources(): SectionPhraseSource[] {
   return sections.flatMap((section) =>
-    section.categories.flatMap((category) =>
-      category.lessons.flatMap((lesson) =>
-        lesson.items.map((item) => ({
-          sectionId: section.id,
-          categoryId: category.id,
-          lessonId: lesson.id,
-          item,
-          difficulty: inferSectionDifficulty(section.id, category.id, lesson.id),
-        })),
+    section.categories
+      .filter((category) => isDrillablePhraseSource(section.id, category.id))
+      .flatMap((category) =>
+        category.lessons.flatMap((lesson) =>
+          lesson.items.map((item) => ({
+            sectionId: section.id,
+            categoryId: category.id,
+            lessonId: lesson.id,
+            item,
+            difficulty: inferSectionDifficulty(section.id, category.id, lesson.id),
+          })),
+        ),
       ),
-    ),
   )
 }
 

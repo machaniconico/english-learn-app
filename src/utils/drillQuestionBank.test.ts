@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { dictionary } from '../data/dictionary'
 import { drillExpertQuestions } from '../data/drillExpert'
+import { sections } from '../data/sections'
 import { seededRandom } from './dailyQuizSelect'
 import {
   buildDrillPool,
@@ -161,6 +162,60 @@ describe('buildDrillPool', () => {
 
   it('intermediate vocab の選択肢は intermediate 辞書語に絞られる', () => {
     expectVocabOptionsToStayInDictionaryLevel('intermediate')
+  })
+
+  describe('文法解説カードの除外', () => {
+    const CJK = /[぀-ヿ一-鿿]/
+    const EXCLUDED_ID = /:(grammar|toeic-p5g|toeic-lst):/
+
+    const allItems = sections.flatMap((section) =>
+      section.categories.flatMap((category) =>
+        category.lessons.flatMap((lesson) =>
+          lesson.items.map((item) => ({
+            item,
+            excluded: section.id === 'grammar' || category.id === 'toeic-p5g' || category.id === 'toeic-lst',
+          })),
+        ),
+      ),
+    )
+    // 除外対象にしか存在しない文言。誤答に 1 つでも現れたら解説カードがプールに混ざっている。
+    const keptTexts = new Set(
+      allItems.filter((entry) => !entry.excluded).flatMap(({ item }) => [item.english.trim(), item.japanese.trim()]),
+    )
+    const excludedOnlyTexts = new Set(
+      allItems
+        .filter((entry) => entry.excluded)
+        .flatMap(({ item }) => [item.english.trim(), item.japanese.trim()])
+        .filter((text) => !keptTexts.has(text)),
+    )
+
+    const pools = (['vocab', 'en-ja', 'ja-en', 'listening'] as const).flatMap((genre) =>
+      GENERATED_DIFFICULTIES.flatMap((difficulty) => deterministicPool(genre, difficulty)),
+    )
+
+    it('grammar / toeic-p5g / toeic-lst 由来の問題を出題しない', () => {
+      expect(excludedOnlyTexts.size).toBeGreaterThan(0)
+      expect(pools.filter((question) => EXCLUDED_ID.test(question.id)).map((question) => question.id)).toEqual([])
+    })
+
+    it('除外対象の文言を選択肢に混ぜない', () => {
+      const leaked = pools.flatMap((question) =>
+        question.options.filter((option) => excludedOnlyTexts.has(option.trim())),
+      )
+      expect(leaked).toEqual([])
+    })
+
+    it('英語で答える選択肢と英語を見せる問題文に日本語が混ざらない', () => {
+      const jaEnOptions = pools.filter((question) => question.genre === 'ja-en').flatMap((question) => question.options)
+      const englishPrompts = pools
+        .filter((question) => question.genre === 'en-ja' || question.genre === 'listening')
+        .map((question) => question.prompt)
+
+      expect(jaEnOptions.length).toBeGreaterThan(0)
+      expect(englishPrompts.length).toBeGreaterThan(0)
+      expect(jaEnOptions.filter((option) => CJK.test(option))).toEqual([])
+      expect(englishPrompts.filter((prompt) => CJK.test(prompt))).toEqual([])
+    })
   })
 
   it('expert は手書きバンクをジャンルで filter して返す', () => {
