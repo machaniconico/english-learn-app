@@ -94,7 +94,7 @@ function CommandPaletteInner({ onClose }: { onClose: () => void }) {
       aria-label="コマンドパレット"
       onClick={onClose}
       onKeyDown={handleKeyDown}
-      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/50 px-4 pt-[12vh]"
+      className="fixed inset-0 z-[110] flex items-start justify-center bg-black/50 px-4 pt-[12vh]"
     >
       {/* モーダル本体: 背景クリックの伝播を止める。 */}
       <div

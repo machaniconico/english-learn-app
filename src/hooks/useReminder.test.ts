@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import { useReminder } from './useReminder';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { useReminder, useReminderScheduler, type UseReminderArgs } from './useReminder';
 import type { ReminderSettings } from '../utils/reminder';
 
 const STORAGE_KEY = 'english-learn-reminder';
@@ -76,6 +78,12 @@ function pinTime(date: Date): void {
   vi.setSystemTime(date);
 }
 
+// 設定フックと常駐スケジューラをまとめて起動する(アプリ上の Layout + 設定画面に相当)。
+function useReminderWithScheduler(args: UseReminderArgs) {
+  useReminderScheduler(() => args);
+  return useReminder();
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -99,7 +107,7 @@ describe('useReminder', () => {
   describe('settings persistence', () => {
     it('初期状態は既定設定 {enabled:false, time:"20:00"} を返す', () => {
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
       expect(result.current.settings).toEqual({ enabled: false, time: '20:00' });
       expect(result.current.permission).toBe('default');
@@ -112,14 +120,14 @@ describe('useReminder', () => {
         JSON.stringify({ enabled: true, time: '07:30' }),
       );
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
       expect(result.current.settings).toEqual({ enabled: true, time: '07:30' });
     });
 
     it('setEnabled(true) が設定を更新し localStorage に永続化する', () => {
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
       act(() => {
         result.current.setEnabled(true);
@@ -130,7 +138,7 @@ describe('useReminder', () => {
 
     it('setTime("21:15") が設定を更新し localStorage に永続化する', () => {
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
       act(() => {
         result.current.setTime('21:15');
@@ -142,7 +150,7 @@ describe('useReminder', () => {
     it('破損した localStorage 値は既定設定にフォールバックする(クラッシュしない)', () => {
       localStorage.setItem(STORAGE_KEY, 'not-json');
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
       expect(result.current.settings).toEqual({ enabled: false, time: '20:00' });
     });
@@ -155,7 +163,7 @@ describe('useReminder', () => {
   describe('requestPermission', () => {
     it('Notification.requestPermission を呼び permission を更新する', async () => {
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
       expect(result.current.permission).toBe('default');
 
@@ -172,7 +180,7 @@ describe('useReminder', () => {
       // モックの requestPermission を denied 返しに切り替える。
       currentMock?.requestPermission.mockResolvedValueOnce('denied');
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
 
       await act(async () => {
@@ -197,7 +205,7 @@ describe('useReminder', () => {
       installNotificationMock('granted');
 
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 3, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 3, todayStr: '2026-06-21' }),
       );
 
       act(() => {
@@ -230,7 +238,7 @@ describe('useReminder', () => {
       installNotificationMock('granted');
 
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 1, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 1, todayStr: '2026-06-21' }),
       );
 
       act(() => {
@@ -255,7 +263,7 @@ describe('useReminder', () => {
       installNotificationMock('granted');
 
       renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
       // enabled は既定 false のまま何もしない。
 
@@ -270,7 +278,7 @@ describe('useReminder', () => {
       pinTime(new Date('2026-06-21T20:05:00'));
       // 権限 default のまま(beforeEach で取り付けたモック)。
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
 
       act(() => {
@@ -289,7 +297,7 @@ describe('useReminder', () => {
       installNotificationMock('granted');
 
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: true, currentStreak: 5, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: true, currentStreak: 5, todayStr: '2026-06-21' }),
       );
 
       act(() => {
@@ -308,7 +316,7 @@ describe('useReminder', () => {
       installNotificationMock('granted');
 
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 2, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 2, todayStr: '2026-06-21' }),
       );
 
       act(() => {
@@ -331,7 +339,7 @@ describe('useReminder', () => {
 
       const { result, rerender } = renderHook(
         ({ studiedToday, currentStreak, todayStr }) =>
-          useReminder({ studiedToday, currentStreak, todayStr }),
+          useReminderWithScheduler({ studiedToday, currentStreak, todayStr }),
         {
           initialProps: {
             studiedToday: false,
@@ -379,7 +387,7 @@ describe('useReminder', () => {
       installNotificationMock('granted');
 
       const { result, unmount } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
 
       act(() => {
@@ -418,7 +426,7 @@ describe('useReminder', () => {
       }
 
       const { result } = renderHook(() =>
-        useReminder({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
+        useReminderWithScheduler({ studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' }),
       );
 
       expect(result.current.permission).toBe('unsupported');
@@ -435,5 +443,276 @@ describe('useReminder', () => {
       });
       expect(result.current.settings.enabled).toBe(true);
     });
+  });
+});
+
+describe('useReminder — SSR', () => {
+  it('renderToString で例外なく既定値を描画する', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ enabled: true, time: '07:30' }));
+    function Probe() {
+      const { settings, permission } = useReminder();
+      return createElement('p', null, `${settings.enabled}|${settings.time}|${permission}`);
+    }
+    expect(renderToString(createElement(Probe))).toBe('<p>false|20:00|default</p>');
+  });
+});
+
+describe('useReminderScheduler — 重複通知の抑止', () => {
+  // 配送を同期にした BroadcastChannel。自分以外の同名チャンネルへ届く。
+  class FakeChannel {
+    static open: FakeChannel[] = [];
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    name: string;
+    constructor(name: string) {
+      this.name = name;
+      FakeChannel.open.push(this);
+    }
+    postMessage(data: unknown) {
+      for (const other of FakeChannel.open) {
+        if (other !== this && other.name === this.name) other.onmessage?.({ data });
+      }
+    }
+    close() {
+      FakeChannel.open = FakeChannel.open.filter((c) => c !== this);
+    }
+  }
+
+  const args: UseReminderArgs = { studiedToday: false, currentStreak: 0, todayStr: '2026-06-21' };
+
+  beforeEach(() => {
+    FakeChannel.open = [];
+    pinTime(new Date('2026-06-21T20:05:00'));
+    installNotificationMock('granted');
+    vi.stubGlobal('BroadcastChannel', FakeChannel);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ enabled: true, time: '20:00' }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    clearNotificationMock();
+  });
+
+  const tick = () => act(() => void vi.advanceTimersByTime(INTERVAL_MS));
+  const failSetItem = () =>
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+  it('日付ごとの tag を付けて通知し、他のストアへ日付を知らせる', () => {
+    const peer = new FakeChannel('english-learn-reminder');
+    peer.onmessage = vi.fn();
+    const { unmount } = renderHook(() => useReminderScheduler(() => args));
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledWith(
+      '学習リマインダー',
+      expect.objectContaining({ tag: 'english-learn-reminder-2026-06-21' }),
+    );
+    expect(peer.onmessage).toHaveBeenCalledWith({ data: { type: 'notified', date: '2026-06-21' } });
+    unmount();
+    expect(FakeChannel.open).toEqual([peer]);
+  });
+
+  it('他のストアが通知済みなら、保存できない環境でも通知しない', () => {
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    new FakeChannel('english-learn-reminder').postMessage({ type: 'notified', date: '2026-06-21' });
+    tick();
+    expect(notificationCtor()).not.toHaveBeenCalled();
+  });
+
+  it('保存に失敗した時は localStorage に通知済み日付が残らない', () => {
+    localStorage.removeItem('english-learn-reminder-last-notified');
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('english-learn-reminder-last-notified')).toBeNull();
+  });
+
+  it('(回帰)新しい日付を受信した後に古い日付を受信しても、通知済み記録を上書きしない', () => {
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    const peer = new FakeChannel('english-learn-reminder');
+    peer.postMessage({ type: 'notified', date: '2026-06-21' });
+    peer.postMessage({ type: 'notified', date: '2026-06-20' });
+    tick();
+    expect(notificationCtor()).not.toHaveBeenCalled();
+  });
+
+  it('(回帰)通知済み日付の受信後に不正な日付を受信しても、通知済み記録を上書きしない', () => {
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    const peer = new FakeChannel('english-learn-reminder');
+    peer.postMessage({ type: 'notified', date: '2026-06-21' });
+    peer.postMessage({ type: 'notified', date: 'bad' });
+    peer.postMessage('bad');
+    tick();
+    expect(notificationCtor()).not.toHaveBeenCalled();
+  });
+
+  it('(回帰)当日の通知済み受信後に実在しない日付 2026-06-99 を受信しても再通知しない', () => {
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    const peer = new FakeChannel('english-learn-reminder');
+    peer.postMessage({ type: 'notified', date: '2026-06-21' });
+    peer.postMessage({ type: 'notified', date: '2026-06-99' });
+    tick();
+    expect(notificationCtor()).not.toHaveBeenCalled();
+  });
+
+  it('(回帰)翌日 2026-06-22 を受信した後でも、当日 2026-06-21 を再通知しない', () => {
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    const peer = new FakeChannel('english-learn-reminder');
+    peer.postMessage({ type: 'notified', date: '2026-06-21' });
+    peer.postMessage({ type: 'notified', date: '2026-06-22' });
+    tick();
+    expect(notificationCtor()).not.toHaveBeenCalled();
+  });
+
+  it('実在しない日付 2026-02-30 だけを受信しても通知済みとみなさず、sync にも使わない', () => {
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => ({ ...args, todayStr: '2026-02-30' })));
+    const peer = new FakeChannel('english-learn-reminder');
+    const received = vi.fn();
+    peer.onmessage = received;
+    peer.postMessage({ type: 'notified', date: '2026-02-30' });
+    peer.postMessage({ type: 'sync' });
+    expect(received).not.toHaveBeenCalled();
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledTimes(1);
+  });
+
+  it('旧形式(日付文字列)の受信でも通知を抑止する', () => {
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    new FakeChannel('english-learn-reminder').postMessage('2026-06-21');
+    tick();
+    expect(notificationCtor()).not.toHaveBeenCalled();
+  });
+
+  it('不正な形のメッセージは無視して通知する', () => {
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    const peer = new FakeChannel('english-learn-reminder');
+    for (const bad of [null, 123, { type: 'notified', date: 20260621 }, { type: 'x' }]) {
+      peer.postMessage(bad);
+    }
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledTimes(1);
+  });
+
+  it('(回帰)保存不可でタブAが通知済みなら、後から開いたタブBの sync に通知済み日付を返す', () => {
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledTimes(1);
+
+    // タブB相当: 新規に開いて sync を送り、応答を受け取る。
+    const tabB = new FakeChannel('english-learn-reminder');
+    const received = vi.fn();
+    tabB.onmessage = received;
+    tabB.postMessage({ type: 'sync' });
+    expect(received).toHaveBeenCalledWith({ data: { type: 'notified', date: '2026-06-21' } });
+  });
+
+  it('(回帰)別モジュールインスタンスのタブBは sync で通知済みを知り、同日に再通知しない', async () => {
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledTimes(1);
+
+    // notifiedInMemory を共有しない独立したモジュールをタブBとして読み込む。
+    vi.resetModules();
+    const tabB = await import('./useReminder');
+    renderHook(() => tabB.useReminderScheduler(() => args));
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledTimes(1);
+  });
+
+  it('通知済み日付が無い時に sync を受けても応答しない', () => {
+    renderHook(() => useReminderScheduler(() => args));
+    const tabB = new FakeChannel('english-learn-reminder');
+    const received = vi.fn();
+    tabB.onmessage = received;
+    tabB.postMessage({ type: 'sync' });
+    expect(received).not.toHaveBeenCalled();
+  });
+
+  it('翌日に前日を指定した sync を受けても、前日が通知済みでも応答しない', () => {
+    localStorage.setItem('english-learn-reminder-last-notified', '2026-06-21');
+    vi.setSystemTime(new Date('2026-06-22T00:05:00'));
+    renderHook(() => useReminderScheduler(() => ({ ...args, todayStr: '2026-06-22' })));
+    const peer = new FakeChannel('english-learn-reminder');
+    const received = vi.fn();
+    peer.onmessage = received;
+    peer.postMessage({ type: 'sync', date: '2026-06-21' });
+    expect(received).not.toHaveBeenCalled();
+  });
+
+  it('(回帰)過去日・未来日の notified を大量受信しても当日分は押し出されず、sync にも当日を返す', async () => {
+    failSetItem();
+    // 他テストの notifiedInMemory を持ち越さないよう、独立したモジュールで検証する。
+    vi.resetModules();
+    const mod = await import('./useReminder');
+    renderHook(() => mod.useReminderScheduler(() => args));
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledTimes(1);
+
+    const peer = new FakeChannel('english-learn-reminder');
+    peer.postMessage({ type: 'notified', date: '2026-06-22' });
+    peer.postMessage('2026-06-23');
+    for (let day = 1; day <= 31; day++) {
+      const date = `2026-07-${String(day).padStart(2, '0')}`;
+      peer.postMessage(day % 2 === 0 ? { type: 'notified', date } : date);
+    }
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledTimes(1);
+
+    // 後発タブ相当: 当日を指定した sync に当日の通知済みが返る。
+    const received = vi.fn();
+    peer.onmessage = received;
+    peer.postMessage({ type: 'sync', date: '2026-06-21' });
+    expect(received).toHaveBeenCalledTimes(1);
+    expect(received).toHaveBeenCalledWith({ data: { type: 'notified', date: '2026-06-21' } });
+  });
+
+  it('当日以外の notified は当日として扱われず、6/21 未通知なら通知する', async () => {
+    failSetItem();
+    vi.resetModules();
+    const mod = await import('./useReminder');
+    renderHook(() => mod.useReminderScheduler(() => args));
+    const peer = new FakeChannel('english-learn-reminder');
+    peer.postMessage({ type: 'notified', date: '2026-06-20' });
+    peer.postMessage({ type: 'notified', date: '2026-06-22' });
+    peer.postMessage('2026-06-22');
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledTimes(1);
+  });
+
+  it('日付なし sync には、当日が通知済みのときだけ返信する', async () => {
+    failSetItem();
+    vi.resetModules();
+    const mod = await import('./useReminder');
+    renderHook(() => mod.useReminderScheduler(() => args));
+    const peer = new FakeChannel('english-learn-reminder');
+    const received = vi.fn();
+    peer.onmessage = received;
+    peer.postMessage({ type: 'sync' });
+    expect(received).not.toHaveBeenCalled();
+    tick();
+    received.mockClear();
+    peer.postMessage({ type: 'sync' });
+    expect(received).toHaveBeenCalledWith({ data: { type: 'notified', date: '2026-06-21' } });
+  });
+
+  it('保存に失敗しても同じストアでは1回だけ通知する', () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    failSetItem();
+    renderHook(() => useReminderScheduler(() => args));
+    tick();
+    tick();
+    expect(notificationCtor()).toHaveBeenCalledTimes(1);
   });
 });

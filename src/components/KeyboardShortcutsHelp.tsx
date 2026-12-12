@@ -53,7 +53,7 @@ function KeyboardShortcutsHelpInner({ onClose }: { onClose: () => void }) {
           onClose();
         }
       }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4"
     >
       {/* モーダル本体: 背景クリックの伝播を止める。 */}
       <div

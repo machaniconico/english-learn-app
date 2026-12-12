@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { part4Talks } from '../data/toeic/part4-listening';
 import TalkListening from '../components/TalkListening';
+import ChallengeDialog from '../components/ChallengeDialog';
 
 const levelConfig = {
   beginner: {
@@ -99,33 +100,6 @@ export default function Part4Page() {
           >
             {'\u{1F4CB}'} 問題一覧に戻る
           </button>
-        </div>
-      </div>
-    );
-  }
-
-  // All mode
-  if (selectedId === '__all__') {
-    return (
-      <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center overflow-y-auto py-8 px-4">
-        <div className="bg-gray-50 dark:bg-[oklch(18%_0.01_270)] dark:border dark:border-gray-700 rounded-2xl shadow-2xl w-full max-w-3xl p-6 sm:p-8 relative">
-          <button
-            type="button"
-            onClick={() => setSelectedId(null)}
-            className="absolute top-4 right-4 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer text-xl"
-            aria-label="Close"
-          >
-            {'\u2715'}
-          </button>
-          <div className="mb-6">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-              {'\u{1F3AF}'} 全トークチャレンジ
-            </h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              全{part4Talks.length}つのトークに連続で挑戦します
-            </p>
-          </div>
-          <TalkListening talks={part4Talks} />
         </div>
       </div>
     );
@@ -245,6 +219,17 @@ export default function Part4Page() {
           {'\u{1F3AF}'} 全トークに挑戦する ({part4Talks.length} talks)
         </button>
       </div>
+
+      {/* All mode */}
+      {selectedId === '__all__' && (
+        <ChallengeDialog
+          title="全トークチャレンジ"
+          description={`全${part4Talks.length}つのトークに連続で挑戦します`}
+          onClose={() => setSelectedId(null)}
+        >
+          <TalkListening talks={part4Talks} />
+        </ChallengeDialog>
+      )}
     </div>
   );
 }

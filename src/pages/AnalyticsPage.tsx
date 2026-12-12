@@ -18,6 +18,7 @@ const TYPE_LABELS: Record<string, string> = {
 const CATEGORY_LABELS: Record<string, string> = {
   phrases: 'フレーズ',
   vocabulary: '語彙',
+  idioms: '慣用句',
   grammar: '文法',
   toeic: 'TOEIC',
 };
@@ -442,7 +443,7 @@ function Recommendations({ events, stats }: { events: LearningEvent[]; stats: St
       }
     }
 
-    const allCats = ['phrases', 'vocabulary', 'grammar', 'toeic'];
+    const allCats = ['phrases', 'vocabulary', 'idioms', 'grammar', 'toeic'];
     for (const cat of allCats) {
       if ((catCounts[cat] ?? 0) < 3) {
         const label = CATEGORY_LABELS[cat] ?? cat;

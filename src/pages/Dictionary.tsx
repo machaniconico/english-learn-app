@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Clock, X, NotebookPen } from 'lucide-react';
 import { dictionary } from '../data/dictionary';
 import type { DictionaryEntry } from '../data/types';
@@ -39,8 +39,12 @@ function getCategoryColor(category: string): string {
 }
 
 export default function Dictionary() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  // 検索ページ等からの /dictionary?q=... を初期検索語にする。
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') ?? '';
+  const [appliedUrlQuery, setAppliedUrlQuery] = useState(urlQuery);
+  const [searchQuery, setSearchQuery] = useState(urlQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(urlQuery);
   const [selectedCategory, setSelectedCategory] = useState('すべて');
   const [selectedLevel, setSelectedLevel] = useState<string>('すべて');
   const [selectedLetter, setSelectedLetter] = useState<string | null>(null);
@@ -56,6 +60,18 @@ export default function Dictionary() {
   const [editingId, setEditingId] = useState<string | null>(null);
   // textarea の現在の入力内容。
   const [draft, setDraft] = useState('');
+
+  // 表示中に URL の q が変わったら追従する(render 中の state 調整)。
+  // 対象語が隠れないよう、他の絞り込みも解除する。
+  if (urlQuery !== appliedUrlQuery) {
+    setAppliedUrlQuery(urlQuery);
+    setSearchQuery(urlQuery);
+    setDebouncedQuery(urlQuery);
+    setSelectedCategory('すべて');
+    setSelectedLevel('すべて');
+    setSelectedLetter(null);
+    setVisibleCount(ITEMS_PER_PAGE);
+  }
 
   // Debounce search input
   useEffect(() => {
@@ -99,10 +115,17 @@ export default function Dictionary() {
     });
 
     // Alphabet filter
-    if (!selectedLetter) return base;
-    return base.filter((entry: DictionaryEntry) =>
-      entry.english.toUpperCase().startsWith(selectedLetter),
-    );
+    const narrowed = selectedLetter
+      ? base.filter((entry: DictionaryEntry) =>
+          entry.english.toUpperCase().startsWith(selectedLetter),
+        )
+      : base;
+
+    // 完全一致を先頭へ。短い語(例: go)が部分一致の後ろに埋もれないようにする。
+    const exact = debouncedQuery.toLowerCase().trim();
+    if (!exact) return narrowed;
+    const isExact = (entry: DictionaryEntry) => Number(entry.english.toLowerCase() === exact);
+    return [...narrowed].sort((a, b) => isExact(b) - isExact(a));
   }, [debouncedQuery, selectedCategory, selectedLevel, selectedLetter]);
 
   const visibleEntries = filteredEntries.slice(0, visibleCount);

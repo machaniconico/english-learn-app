@@ -77,6 +77,7 @@ export default function ProgressPage() {
   const sectionMeta: Record<string, { icon: string; gradient: string }> = {
     phrases: { icon: '\u{1F4AC}', gradient: 'from-blue-500 to-blue-600' },
     vocabulary: { icon: '\u{1F4DD}', gradient: 'from-emerald-500 to-emerald-600' },
+    idioms: { icon: '\u{1F4A1}', gradient: 'from-rose-500 to-rose-600' },
     grammar: { icon: '\u{1F4D0}', gradient: 'from-amber-500 to-amber-600' },
     toeic: { icon: '\u{1F3AF}', gradient: 'from-purple-500 to-purple-600' },
   };

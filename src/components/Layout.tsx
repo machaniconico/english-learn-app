@@ -3,6 +3,8 @@ import { Suspense, useState, useRef, useEffect } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { useStudyTimer } from '../hooks/useStudyTimer';
+import { useFontScale } from '../hooks/useFontScale';
+import { useReminderScheduler } from '../hooks/useReminder';
 import CommandPalette from './CommandPalette';
 import InstallButton from './InstallButton';
 import KeyboardShortcutsHelp from './KeyboardShortcutsHelp';
@@ -233,6 +235,9 @@ function MoreDropdown({ isActive }: { isActive: (path: string) => boolean }) {
 export default function Layout() {
   const location = useLocation();
   const { isDark, toggle } = useDarkMode();
+  // 保存済みの文字サイズをどの画面でも適用し、リマインダーを常駐させる。
+  useFontScale();
+  useReminderScheduler();
   const mainRef = useRef<HTMLElement>(null);
   const previousPathRef = useRef(location.pathname);
   // 最後に開いた学習ページを localStorage に記録する(US-002)。

@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act } from '@testing-library/react';
 import { renderWithRouter, screen, fireEvent } from '../test/test-utils';
 import ReminderSettings from './ReminderSettings';
+import { useReminderScheduler } from '../hooks/useReminder';
 
 const REMINDER_STORAGE_KEY = 'english-learn-reminder';
 const PROGRESS_STORAGE_KEY = 'english-learn-progress';
@@ -72,6 +73,12 @@ function seedProgress(opts: { streak: number; lastStudyDate: string; freezeToken
 function pinTime(date: Date): void {
   vi.useFakeTimers();
   vi.setSystemTime(date);
+}
+
+// 通知の発火は Layout 常駐のスケジューラが担うため、発火系テストでは併せて起動する。
+function ReminderSettingsWithScheduler() {
+  useReminderScheduler();
+  return <ReminderSettings />;
 }
 
 describe('ReminderSettings', () => {
@@ -185,7 +192,7 @@ describe('ReminderSettings', () => {
     );
     seedProgress({ streak: 9, lastStudyDate: daysAgoStr(3), freezeTokens: 2 });
 
-    renderWithRouter(<ReminderSettings />);
+    renderWithRouter(<ReminderSettingsWithScheduler />);
 
     act(() => {
       vi.advanceTimersByTime(INTERVAL_MS);
@@ -210,7 +217,7 @@ describe('ReminderSettings', () => {
     );
     seedProgress({ streak: 5, lastStudyDate: daysAgoStr(0), freezeTokens: 0 });
 
-    renderWithRouter(<ReminderSettings />);
+    renderWithRouter(<ReminderSettingsWithScheduler />);
 
     act(() => {
       vi.advanceTimersByTime(INTERVAL_MS);

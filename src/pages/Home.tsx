@@ -7,6 +7,7 @@ import { useSpacedRepetition } from '../hooks/useSpacedRepetition';
 import { buildReviewQueue } from '../utils/reviewQueue';
 import { getRecoverySuggestion } from '../utils/recoverySuggestion';
 import { useUserLevel } from '../hooks/useUserLevel';
+import { LEVEL_STYLES } from '../utils/levelStyles';
 import { useEffect, useState } from 'react';
 import {
   MessageCircle,
@@ -39,6 +40,7 @@ import {
   X,
   Brain,
   Infinity as InfinityIcon,
+  Lightbulb,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import StreakBanner from '../components/StreakBanner';
@@ -56,6 +58,11 @@ const sectionMeta: Record<string, { icon: LucideIcon; color: string; gradient: s
     icon: PenLine,
     color: 'bg-emerald-50 border-emerald-200',
     gradient: 'from-emerald-500 to-emerald-600',
+  },
+  idioms: {
+    icon: Lightbulb,
+    color: 'bg-rose-50 border-rose-200',
+    gradient: 'from-rose-500 to-rose-600',
   },
   grammar: {
     icon: Ruler,
@@ -213,7 +220,7 @@ export default function Home() {
           className="animate-fade-in-up mb-6 flex items-center gap-4 rounded-2xl border border-purple-200 dark:border-purple-800 bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-950/50 dark:to-indigo-950/50 p-4"
           style={{ '--stagger': '0ms' } as React.CSSProperties}
         >
-          <div className={`inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-${levelInfo.color}-500 to-${levelInfo.color}-600 shadow-sm shrink-0`}>
+          <div className={`inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br ${LEVEL_STYLES[userLevel].gradient} shadow-sm shrink-0`}>
             <span className="text-lg font-black text-white">{userLevel}</span>
           </div>
           <div className="flex-1 min-w-0">

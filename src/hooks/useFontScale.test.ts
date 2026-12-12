@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { renderHook, act } from '@testing-library/react';
 import { useFontScale, FONT_SCALE_PX, type FontScale } from './useFontScale';
 
@@ -150,5 +152,33 @@ describe('useFontScale — localStorage ラウンドトリップ', () => {
     expect(second.result.current.scale).toBe('large');
     expect(document.documentElement.style.fontSize).toBe('18px');
     second.unmount();
+  });
+});
+
+describe('useFontScale — 起動時適用と状態共有', () => {
+  it('モジュール読み込みだけで保存済みサイズを html に適用する', async () => {
+    localStorage.setItem(STORAGE_KEY, 'xlarge');
+    vi.resetModules();
+    await import('./useFontScale');
+    expect(document.documentElement.style.fontSize).toBe('20px');
+  });
+
+  it('一方のインスタンスでの変更が他のマウント中インスタンスにも反映される', () => {
+    const a = renderHook(() => useFontScale());
+    const b = renderHook(() => useFontScale());
+    act(() => {
+      a.result.current.setScale('large');
+    });
+    expect(b.result.current.scale).toBe('large');
+  });
+});
+
+describe('useFontScale — SSR', () => {
+  it('renderToString で例外なく既定値を描画する', () => {
+    localStorage.setItem('english-learn-font-scale', 'large');
+    function Probe() {
+      return createElement('p', null, useFontScale().scale);
+    }
+    expect(renderToString(createElement(Probe))).toBe('<p>normal</p>');
   });
 });

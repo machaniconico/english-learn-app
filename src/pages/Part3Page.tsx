@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { part3Conversations } from '../data/toeic/part3-listening';
 import ConversationListening from '../components/ConversationListening';
+import ChallengeDialog from '../components/ChallengeDialog';
 
 const levelConfig = {
   beginner: {
@@ -28,7 +29,7 @@ export default function Part3Page() {
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all');
 
   // Practice mode: render selected conversation
-  if (selectedId) {
+  if (selectedId && selectedId !== '__all__') {
     const conv = part3Conversations.find((c) => c.id === selectedId);
 
     if (!conv) {
@@ -211,36 +212,14 @@ export default function Part3Page() {
 
       {/* All mode */}
       {selectedId === '__all__' && (
-        <AllConversationsModal
+        <ChallengeDialog
+          title="全会話チャレンジ"
+          description={`全${part3Conversations.length}つの会話に連続で挑戦します`}
           onClose={() => setSelectedId(null)}
-        />
-      )}
-    </div>
-  );
-}
-
-function AllConversationsModal({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center overflow-y-auto py-8 px-4">
-      <div className="bg-gray-50 dark:bg-[oklch(18%_0.01_270)] dark:border dark:border-gray-700 rounded-2xl shadow-2xl w-full max-w-3xl p-6 sm:p-8 relative">
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute top-4 right-4 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer text-xl"
-          aria-label="Close"
         >
-          {'\u2715'}
-        </button>
-        <div className="mb-6">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-            {'\u{1F3AF}'} 全会話チャレンジ
-          </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            全{part3Conversations.length}つの会話に連続で挑戦します
-          </p>
-        </div>
-        <ConversationListening conversations={part3Conversations} />
-      </div>
+          <ConversationListening conversations={part3Conversations} />
+        </ChallengeDialog>
+      )}
     </div>
   );
 }

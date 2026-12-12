@@ -9,6 +9,7 @@ import {
   LEVEL_INFO,
   type CEFRLevel,
 } from '../hooks/useUserLevel';
+import { LEVEL_STYLES } from '../utils/levelStyles';
 
 /** Map section + category index to a CEFR level */
 function getCategoryLevel(sectionId: string, categoryIndex: number, totalCategories: number): CEFRLevel {
@@ -154,7 +155,6 @@ export default function CategoryList() {
           {filtered.map((stat) => {
             const { category, completionPct, cefrLevel, index } = stat;
             const unlocked = getUnlocked(index, cefrLevel);
-            const levelInfo = LEVEL_INFO[cefrLevel];
 
             if (!unlocked) {
               const prevPct = categoryStats[index - 1]?.completionPct ?? 0;
@@ -212,7 +212,7 @@ export default function CategoryList() {
                         {category.title}
                       </h2>
                       {/* CEFR Badge */}
-                      <span className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold bg-${levelInfo.color}-100 text-${levelInfo.color}-700 dark:bg-${levelInfo.color}-900/40 dark:text-${levelInfo.color}-300`}>
+                      <span className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold ${LEVEL_STYLES[cefrLevel].badge}`}>
                         {cefrLevel}
                       </span>
                     </div>

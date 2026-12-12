@@ -7,6 +7,7 @@ import {
   CEFR_ORDER,
   computeLevelFromAnswers,
 } from '../hooks/useUserLevel';
+import { LEVEL_STYLES } from '../utils/levelStyles';
 
 type Phase = 'intro' | 'test' | 'result';
 
@@ -173,7 +174,7 @@ export default function LevelTestPage() {
         {/* Progress */}
         <div className="space-y-2">
           <div className="flex items-center justify-between text-sm">
-            <span className={`px-2 py-0.5 rounded-full text-xs font-bold bg-${levelInfo.color}-100 text-${levelInfo.color}-700 dark:bg-${levelInfo.color}-900/40 dark:text-${levelInfo.color}-300`}>
+            <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${LEVEL_STYLES[currentQuestion.level].badge}`}>
               {currentQuestion.level} - {levelInfo.labelJa}
             </span>
             <span className="text-gray-500 dark:text-gray-400">
@@ -299,7 +300,7 @@ export default function LevelTestPage() {
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
         <h2 className="font-bold text-gray-900 dark:text-white mb-3">あなたのレベル</h2>
         <div className="flex items-center gap-4 mb-4">
-          <div className={`w-14 h-14 rounded-xl bg-gradient-to-br from-${levelInfo.color}-500 to-${levelInfo.color}-600 flex items-center justify-center`}>
+          <div className={`w-14 h-14 rounded-xl bg-gradient-to-br ${LEVEL_STYLES[result.level].gradient} flex items-center justify-center`}>
             <span className="text-xl font-black text-white">{result.level}</span>
           </div>
           <div>

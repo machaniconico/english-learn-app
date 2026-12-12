@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 // 文字サイズの選択肢。rem ベースの Tailwind を前提に、
 // html 要素の font-size を変更することでアプリ全体を拡縮する。
@@ -44,23 +44,46 @@ function applyFontScale(scale: FontScale): void {
   document.documentElement.style.fontSize = `${px}px`;
 }
 
-export function useFontScale() {
-  const [scale, setScaleState] = useState<FontScale>(() => readStoredScale());
+// 起動直後(最初の描画前)に保存済みサイズを適用する。
+if (typeof window !== 'undefined') applyFontScale(readStoredScale());
 
-  // mount 時および scale 変更時に html の font-size を適用。
-  // リロード後も保存済みスケールが復元・適用される。
+// --- 全マウント箇所で共有するストア ---
+const listeners = new Set<() => void>();
+// localStorage に書けない環境でも、選んだサイズを保持するための退避先。
+let unsavedScale: FontScale | null = null;
+
+function getSnapshot(): FontScale {
+  return unsavedScale ?? readStoredScale();
+}
+
+function subscribe(onChange: () => void): () => void {
+  listeners.add(onChange);
+  window.addEventListener('storage', onChange); // 別タブでの変更
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener('storage', onChange);
+    if (listeners.size === 0) unsavedScale = null;
+  };
+}
+
+function setScale(next: FontScale): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, next);
+    unsavedScale = null;
+  } catch {
+    unsavedScale = next;
+  }
+  applyFontScale(next);
+  listeners.forEach((notify) => notify());
+}
+
+export function useFontScale() {
+  const scale = useSyncExternalStore(subscribe, getSnapshot, () => DEFAULT_SCALE);
+
+  // mount 時および scale 変更時(別タブ含む)に html の font-size を適用する。
   useEffect(() => {
     applyFontScale(scale);
   }, [scale]);
-
-  const setScale = useCallback((next: FontScale) => {
-    setScaleState(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      /* ignore */
-    }
-  }, []);
 
   return { scale, setScale };
 }

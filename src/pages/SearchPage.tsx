@@ -81,7 +81,7 @@ function buildDictionaryIndex(): SearchResult[] {
     example: entry.example,
     exampleJa: entry.exampleJa,
     breadcrumb: `辞書 > ${entry.category} > ${entry.partOfSpeech}`,
-    link: `/dictionary`,
+    link: `/dictionary?q=${encodeURIComponent(entry.english)}`,
     group: 'dictionary' as GroupKey,
   }));
 }

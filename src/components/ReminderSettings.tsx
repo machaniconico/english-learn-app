@@ -1,36 +1,13 @@
 import { useReminder } from '../hooks/useReminder';
-import { useProgress, applyStreakBreak } from '../hooks/useProgress';
-
-// 今日のローカル暦日を 'YYYY-MM-DD' で返す。
-// StreakBanner と同一規約で生成する(ローカル暦日ベース)。
-function getTodayStr(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
 /**
  * 学習リマインダー設定カード。
- * useReminder(設定・権限) と useProgress(今日の学習有無・連続日数) を組み合わせ、
+ * 設定UIのみを担い(通知の発火は Layout の useReminderScheduler)、
  * 有効トグル / 通知時刻 / 通知許可ボタン / 未対応環境メッセージ を表示する。
  * ダークモードと a11y(label と input の関連付け・aria) に対応する。
  */
 export default function ReminderSettings() {
-  const { progress } = useProgress();
-
-  // StreakBanner と同じ正典ソースから、今日時点の実効ストリークを算出する。
-  const todayStr = getTodayStr();
-  const effective = applyStreakBreak(progress, todayStr);
-  const studiedToday = progress.lastStudyDate === todayStr;
-  const currentStreak = effective.streak;
-
-  const { settings, setEnabled, setTime, permission, requestPermission } = useReminder({
-    studiedToday,
-    currentStreak,
-    todayStr,
-  });
+  const { settings, setEnabled, setTime, permission, requestPermission } = useReminder();
 
   return (
     <section

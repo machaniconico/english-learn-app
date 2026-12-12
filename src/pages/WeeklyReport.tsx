@@ -4,6 +4,7 @@ import { useStudyTimer } from '../hooks/useStudyTimer';
 import { useProgress, applyStreakBreak } from '../hooks/useProgress';
 import { useAnalytics } from '../hooks/useAnalytics';
 import { useUserLevel, LEVEL_INFO, CEFR_ORDER } from '../hooks/useUserLevel';
+import { LEVEL_STYLES } from '../utils/levelStyles';
 import { useAccuracy } from '../hooks/useAccuracy';
 import { buildReportData, formatMinutes, type Period } from './weeklyReportData';
 
@@ -371,7 +372,7 @@ export default function WeeklyReport() {
 
           {/* Current Level */}
           <div className="flex items-center gap-4 mb-4">
-            <div className={`w-14 h-14 rounded-xl bg-gradient-to-br from-${LEVEL_INFO[userLevel].color}-500 to-${LEVEL_INFO[userLevel].color}-600 flex items-center justify-center shadow-sm`}>
+            <div className={`w-14 h-14 rounded-xl bg-gradient-to-br ${LEVEL_STYLES[userLevel].gradient} flex items-center justify-center shadow-sm`}>
               <span className="text-xl font-black text-white">{userLevel}</span>
             </div>
             <div>

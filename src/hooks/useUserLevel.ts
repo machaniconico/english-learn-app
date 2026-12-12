@@ -12,7 +12,6 @@ export interface LevelInfo {
   description: string;
   toeicMin: number;
   toeicMax: number;
-  color: string;
 }
 
 export const LEVEL_INFO: Record<CEFRLevel, LevelInfo> = {
@@ -23,7 +22,6 @@ export const LEVEL_INFO: Record<CEFRLevel, LevelInfo> = {
     description: '基本的な表現や自己紹介ができる',
     toeicMin: 120,
     toeicMax: 220,
-    color: 'emerald',
   },
   A2: {
     level: 'A2',
@@ -32,7 +30,6 @@ export const LEVEL_INFO: Record<CEFRLevel, LevelInfo> = {
     description: '日常的な表現や簡単なやり取りができる',
     toeicMin: 225,
     toeicMax: 545,
-    color: 'blue',
   },
   B1: {
     level: 'B1',
@@ -41,7 +38,6 @@ export const LEVEL_INFO: Record<CEFRLevel, LevelInfo> = {
     description: '日常の話題について意見を述べられる',
     toeicMin: 550,
     toeicMax: 785,
-    color: 'amber',
   },
   B2: {
     level: 'B2',
@@ -50,7 +46,6 @@ export const LEVEL_INFO: Record<CEFRLevel, LevelInfo> = {
     description: '複雑な話題でも流暢にコミュニケーションできる',
     toeicMin: 785,
     toeicMax: 940,
-    color: 'purple',
   },
   C1: {
     level: 'C1',
@@ -59,7 +54,6 @@ export const LEVEL_INFO: Record<CEFRLevel, LevelInfo> = {
     description: '高度な内容を正確に理解し表現できる',
     toeicMin: 945,
     toeicMax: 990,
-    color: 'rose',
   },
 };
 
