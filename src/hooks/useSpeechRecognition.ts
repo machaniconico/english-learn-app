@@ -19,24 +19,30 @@ interface SpeechRecognitionInstance {
   stop: () => void;
 }
 
-function createRecognition(): SpeechRecognitionInstance | null {
-  const SpeechRecognition =
+function getRecognitionConstructor() {
+  if (typeof window === 'undefined') return undefined;
+  return (
     (window as unknown as Record<string, unknown>).SpeechRecognition ||
-    (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition
+  ) as (new () => SpeechRecognitionInstance) | undefined;
+}
+
+function createRecognition(): SpeechRecognitionInstance | null {
+  const SpeechRecognition = getRecognitionConstructor();
   if (!SpeechRecognition) {
     return null;
   }
-  const recognition = new (SpeechRecognition as new () => SpeechRecognitionInstance)();
+  const recognition = new SpeechRecognition();
   recognition.lang = 'en-US';
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
   return recognition;
 }
 
-export function useSpeechRecognition() {
+export function useSpeechRecognition(detectSupportOnMount = false) {
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [supported, setSupported] = useState(true);
+  const [supported, setSupported] = useState(() => !detectSupportOnMount || !!getRecognitionConstructor());
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
 
   const startListening = useCallback(() => {

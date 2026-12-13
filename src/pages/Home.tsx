@@ -756,6 +756,19 @@ export default function Home() {
             </span>
           </Link>
 
+          <Link
+            to="/instant-composition"
+            className="group flex min-h-11 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 hover:bg-indigo-100 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-indigo-800 dark:bg-indigo-950/50 dark:hover:bg-indigo-950 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-gray-900"
+          >
+            <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+              <MessageCircle className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">瞬間英作文</h2>
+              <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">日本語を見て、すぐに英語で言う練習</p>
+            </div>
+          </Link>
+
           {/* 達成バッジ — yellow */}
           <Link
             to="/achievements"

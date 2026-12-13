@@ -25,7 +25,7 @@ export function weakPointId(type: WeakPoint['type'], setId: string, questionKey:
 export function useExerciseRecorder(opts: ExerciseRecorderOptions) {
   const { logEvent } = useAnalytics();
   const { logResult } = useAccuracy();
-  const { addWeakPoint } = useWeakPoints();
+  const { addWeakPoint, weakPoints } = useWeakPoints();
 
   const optsRef = useRef(opts);
   useEffect(() => {
@@ -69,5 +69,5 @@ export function useExerciseRecorder(opts: ExerciseRecorderOptions) {
 
   const recordMiss = useCallback((wp: NewWeakPoint) => addWeakPoint(wp), [addWeakPoint]);
 
-  return { recordComplete, recordMiss };
+  return { recordComplete, recordMiss, weakPoints };
 }

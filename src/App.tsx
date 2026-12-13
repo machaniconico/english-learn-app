@@ -33,6 +33,7 @@ const SRSPage = lazy(() => import('./pages/SRSPage'))
 const WeeklyReport = lazy(() => import('./pages/WeeklyReport'))
 const LevelTestPage = lazy(() => import('./pages/LevelTestPage'))
 const PronunciationPage = lazy(() => import('./pages/PronunciationPage'))
+const InstantCompositionPage = lazy(() => import('./pages/InstantCompositionPage'))
 const DailyReviewPage = lazy(() => import('./pages/DailyReviewPage'))
 const DrillPage = lazy(() => import('./pages/DrillPage'))
 const DrillReviewPage = lazy(() => import('./pages/DrillReviewPage'))
@@ -83,6 +84,7 @@ export default function App() {
         <Route path="/weekly-report" element={<WeeklyReport />} />
         <Route path="/level-test" element={<LevelTestPage />} />
         <Route path="/pronunciation" element={<PronunciationPage />} />
+        <Route path="/instant-composition" element={<InstantCompositionPage />} />
         <Route path="/achievements" element={<AchievementsPage />} />
         <Route path="/typing" element={<TypingPracticePage />} />
         <Route path="/decks" element={<CustomDecksPage />} />

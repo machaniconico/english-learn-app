@@ -9,6 +9,7 @@ export interface WeakPoint {
     | 'part1'
     | 'part2'
     | 'dictation'
+    | 'instant-composition'
     | 'reorder'
     | 'listening-quiz'
     | 'reading'
