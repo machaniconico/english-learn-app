@@ -39,6 +39,7 @@ import {
   ArrowRight,
   X,
   Brain,
+  Clock,
   Infinity as InfinityIcon,
   Lightbulb,
 } from 'lucide-react';
@@ -326,6 +327,20 @@ export default function Home() {
             挑戦する &rarr;
           </span>
         </div>
+      </Link>
+
+      <Link
+        to="/daily-course"
+        className="group mb-6 flex min-h-11 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 dark:border-indigo-800 dark:bg-indigo-950/50 dark:hover:bg-indigo-950"
+      >
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+          <Clock size={24} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-bold text-gray-900 dark:text-gray-100">おまかせ10分コース</span>
+          <span className="block text-sm text-gray-600 dark:text-gray-300">今日の復習から仕上げまで、3つのステップで練習</span>
+        </span>
+        <ArrowRight size={20} className="shrink-0 text-indigo-700 dark:text-indigo-300" aria-hidden="true" />
       </Link>
 
       {/* Daily Quiz Card — デイリー5タスクとは別の、難易度選択式10問クイズ */}
