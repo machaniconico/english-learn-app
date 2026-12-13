@@ -13,6 +13,7 @@ const FillInBlankPage = lazy(() => import('./pages/FillInBlankPage'))
 const ReadingPracticePage = lazy(() => import('./pages/ReadingPracticePage'))
 const ErrorCorrectionPage = lazy(() => import('./pages/ErrorCorrectionPage'))
 const DictationPage = lazy(() => import('./pages/DictationPage'))
+const ShadowingPage = lazy(() => import('./pages/ShadowingPage'))
 const ProgressPage = lazy(() => import('./pages/ProgressPage'))
 const StudyGuide = lazy(() => import('./pages/StudyGuide'))
 const ScoreEstimator = lazy(() => import('./pages/ScoreEstimator'))
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="/error-correction/:setId" element={<ErrorCorrectionPage />} />
         <Route path="/dictation" element={<DictationPage />} />
         <Route path="/dictation/:setId" element={<DictationPage />} />
+        <Route path="/shadowing" element={<ShadowingPage />} />
         <Route path="/progress" element={<ProgressPage />} />
         <Route path="/study-guide" element={<StudyGuide />} />
         <Route path="/score" element={<ScoreEstimator />} />

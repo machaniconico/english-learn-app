@@ -594,6 +594,16 @@ export default function Home() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <Link
+              to="/shadowing"
+              className="group flex min-h-11 items-center gap-3 rounded-xl border border-white bg-white p-4 hover:border-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-600 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-cyan-600 dark:focus-visible:ring-cyan-400"
+            >
+              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300">
+                <Headphones aria-hidden="true" className="size-5" />
+              </span>
+              <h3 className="flex-1 text-sm font-bold text-gray-900 dark:text-gray-100">聞き流し・シャドーイング</h3>
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-cyan-700 dark:text-cyan-300" />
+            </Link>
+            <Link
               to="/part1-listening"
               className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
             >
