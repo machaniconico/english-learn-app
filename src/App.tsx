@@ -17,6 +17,7 @@ const ShadowingPage = lazy(() => import('./pages/ShadowingPage'))
 const ProgressPage = lazy(() => import('./pages/ProgressPage'))
 const StudyGuide = lazy(() => import('./pages/StudyGuide'))
 const ScoreEstimator = lazy(() => import('./pages/ScoreEstimator'))
+const ToeicMockPage = lazy(() => import('./pages/ToeicMockPage'))
 const MatchingGamePage = lazy(() => import('./pages/MatchingGamePage'))
 const ReorderPage = lazy(() => import('./pages/ReorderPage'))
 const BookmarksPage = lazy(() => import('./pages/BookmarksPage'))
@@ -68,6 +69,7 @@ export default function App() {
         <Route path="/progress" element={<ProgressPage />} />
         <Route path="/study-guide" element={<StudyGuide />} />
         <Route path="/score" element={<ScoreEstimator />} />
+        <Route path="/toeic-mock" element={<ToeicMockPage />} />
         <Route path="/matching" element={<MatchingGamePage />} />
         <Route path="/matching/:sectionId/:categoryId" element={<MatchingGamePage />} />
         <Route path="/reorder" element={<ReorderPage />} />

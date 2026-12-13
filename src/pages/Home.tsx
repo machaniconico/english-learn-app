@@ -553,6 +553,19 @@ export default function Home() {
 
       {/* Quick Links — H1: section-specific colors, H2: visual variety */}
       <section className="mb-8 space-y-3">
+        <Link
+          to="/toeic-mock"
+          className="group flex min-h-11 items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 hover:border-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:border-indigo-800 dark:bg-indigo-950/50 dark:hover:border-indigo-500 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-gray-900 sm:gap-4 sm:p-6"
+        >
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white sm:size-14">
+            <ListChecks aria-hidden="true" className="size-6 sm:size-7" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">TOEIC 実践ミニ模試</h2>
+            <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">15分・30分で Part 1〜7 の時間配分を練習</p>
+          </div>
+          <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-indigo-700 dark:text-indigo-300" />
+        </Link>
         {/* TOEIC模試 — featured card (purple, larger) */}
         <Link
           to="/toeic-practice"
