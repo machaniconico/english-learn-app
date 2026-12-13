@@ -89,6 +89,12 @@ describe('SettingsPage', () => {
     expect(screen.getByLabelText('通知時刻')).toBeInTheDocument();
   });
 
+  it('音声アクセントの設定カードと試聴ボタンが表示される', () => {
+    renderWithRouter(<SettingsPage />, { route: '/settings' });
+    expect(screen.getByRole('heading', { level: 2, name: '音声アクセント' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '試聴する' })).toBeInTheDocument();
+  });
+
   it('/backup へのリンクが存在する', () => {
     renderWithRouter(<SettingsPage />, { route: '/settings' });
     const link = screen.getByRole('link', { name: 'データのバックアップ/復元' });

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Mic, Play, Square } from 'lucide-react';
+import SpeechAccentSelect from './SpeechAccentSelect';
 import type { Part4Question } from '../data/types';
+import { useSpeechAccent } from '../hooks/useSpeechAccent';
 import { percentage, scoreBarColor, scoreEmoji } from '../utils/quizScoreDisplay';
+import { resolveAccentLang, selectVoice } from '../utils/speechVoice';
 
 export interface Part4MissInfo {
   /** 会話 / トークの id */
@@ -29,6 +33,7 @@ const TYPE_ICONS: Record<string, string> = {
 };
 
 export default function TalkListening({ talks, onComplete, onMiss }: TalkListeningProps) {
+  const { accent, setAccent } = useSpeechAccent();
   const [talkIndex, setTalkIndex] = useState(0);
   const [qIndex, setQIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -41,7 +46,7 @@ export default function TalkListening({ talks, onComplete, onMiss }: TalkListeni
   const [rate, setRate] = useState(1);
   const [hasPlayed, setHasPlayed] = useState(false);
 
-  const cancelRef = useRef(false);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   const current = talks[talkIndex];
   const currentQ = current.questions[qIndex];
@@ -50,37 +55,38 @@ export default function TalkListening({ talks, onComplete, onMiss }: TalkListeni
   const answeredSoFar = results.length;
 
   const stop = useCallback(() => {
-    window.speechSynthesis.cancel();
+    utteranceRef.current = null;
+    window.speechSynthesis?.cancel();
     setPlaying(false);
-    cancelRef.current = true;
   }, []);
 
   const playTalk = useCallback(() => {
+    const synth = window.speechSynthesis;
+    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return;
+
     stop();
-    cancelRef.current = false;
     setPlaying(true);
     setHasPlayed(true);
 
     const utterance = new SpeechSynthesisUtterance(current.talk);
-    utterance.lang = 'en-US';
+    utterance.lang = resolveAccentLang(accent, talkIndex);
     utterance.rate = rate;
     utterance.pitch = 1;
 
-    const voices = window.speechSynthesis.getVoices();
-    const enVoice =
-      voices.find((v) => v.lang.startsWith('en') && v.name.includes('Samantha')) ||
-      voices.find((v) => v.lang.startsWith('en-US'));
-    if (enVoice) utterance.voice = enVoice;
+    const voice = selectVoice(synth.getVoices(), { lang: utterance.lang });
+    if (voice) utterance.voice = voice;
 
-    utterance.onend = () => {
+    const finish = () => {
+      if (utteranceRef.current !== utterance) return;
+      utteranceRef.current = null;
       setPlaying(false);
     };
-    utterance.onerror = () => {
-      setPlaying(false);
-    };
+    utterance.onend = finish;
+    utterance.onerror = finish;
 
-    window.speechSynthesis.speak(utterance);
-  }, [current.talk, rate, stop]);
+    utteranceRef.current = utterance;
+    synth.speak(utterance);
+  }, [accent, current.talk, rate, stop, talkIndex]);
 
   const handleSelect = (index: number) => {
     if (answered) return;
@@ -145,7 +151,8 @@ export default function TalkListening({ talks, onComplete, onMiss }: TalkListeni
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      window.speechSynthesis.cancel();
+      utteranceRef.current = null;
+      window.speechSynthesis?.cancel();
     };
   }, []);
 
@@ -279,7 +286,7 @@ export default function TalkListening({ talks, onComplete, onMiss }: TalkListeni
             aria-label="再生速度"
             value={rate}
             onChange={(e) => setRate(Number(e.target.value))}
-            className="text-xs border border-gray-200 dark:border-gray-700 rounded-lg px-2 py-1 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-indigo-300"
+            className="min-h-[44px] min-w-[44px] text-xs border border-gray-300 dark:border-gray-600 rounded-lg px-2 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 dark:focus-visible:outline-indigo-400"
           >
             <option value={0.6}>0.6x</option>
             <option value={0.8}>0.8x</option>
@@ -292,12 +299,13 @@ export default function TalkListening({ talks, onComplete, onMiss }: TalkListeni
 
       {/* Talk playback area */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-lg p-6 sm:p-8 mb-4">
-        <p className="text-sm text-gray-500 dark:text-gray-400 font-medium mb-4">
-          {'\u{1F399}'} Talk / トーク
+        <p className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 font-medium mb-4">
+          <Mic aria-hidden="true" className="size-4 shrink-0" />
+          Talk / トーク
         </p>
 
         {playing && (
-          <div className="mb-4 p-3 rounded-xl bg-indigo-50 border border-indigo-100 dark:bg-indigo-900/40 dark:border-indigo-800 animate-pulse">
+          <div className="mb-4 p-3 rounded-xl bg-indigo-50 border border-indigo-100 dark:bg-indigo-900/40 dark:border-indigo-800">
             <span className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">Playing...</span>
           </div>
         )}
@@ -309,11 +317,11 @@ export default function TalkListening({ talks, onComplete, onMiss }: TalkListeni
         )}
 
         {/* Play / Replay button */}
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={playing ? stop : playTalk}
-            className={`inline-flex items-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-2 ${
+            className={`inline-flex min-h-[44px] items-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 dark:focus-visible:outline-indigo-400 ${
               playing
                 ? 'bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/40 dark:text-red-300 dark:hover:bg-red-900/60'
                 : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-md'
@@ -321,21 +329,20 @@ export default function TalkListening({ talks, onComplete, onMiss }: TalkListeni
           >
             {playing ? (
               <>
-                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <rect x="5" y="4" width="4" height="12" rx="1" />
-                  <rect x="11" y="4" width="4" height="12" rx="1" />
-                </svg>
+                <Square aria-hidden="true" className="size-4" />
                 Stop
               </>
             ) : (
               <>
-                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M6.3 2.841A1.5 1.5 0 004 4.11v11.78a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
-                </svg>
+                <Play aria-hidden="true" className="size-4" />
                 {hasPlayed ? 'もう一度聞く' : 'Play Talk'}
               </>
             )}
           </button>
+          <SpeechAccentSelect accent={accent} onChange={(next) => {
+            if (playing) stop();
+            setAccent(next);
+          }} />
         </div>
 
         {/* Script (shown after all questions answered) */}

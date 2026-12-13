@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import ThemeSetting from '../components/ThemeSetting';
 import FontScaleSetting from '../components/FontScaleSetting';
 import ReminderSettings from '../components/ReminderSettings';
+import SpeechAccentSetting from '../components/SpeechAccentSetting';
 
 /**
  * 設定ページ。
@@ -27,6 +28,8 @@ export default function SettingsPage() {
 
       {/* 文字サイズ: アプリ全体のルート font-size を 4 段階で切替 */}
       <FontScaleSetting />
+
+      <SpeechAccentSetting />
 
       {/* リマインダー: 通知トグル・時刻・権限 */}
       <ReminderSettings />

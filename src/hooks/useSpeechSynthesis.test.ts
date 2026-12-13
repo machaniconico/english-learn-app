@@ -228,4 +228,22 @@ describe('useSpeechSynthesis', () => {
 
     expect((capturedUtterance as unknown as SpeechSynthesisUtterance).voice).toBe(samanthaVoice);
   });
+
+  it('uses the saved accent and lets explicit options override it', () => {
+    localStorage.setItem('english-learn-speech-accent', 'en-GB');
+    const { result } = renderHook(() => useSpeechSynthesis());
+    const voice = { lang: 'ja-JP', name: 'Kyoko' } as SpeechSynthesisVoice;
+
+    act(() => {
+      result.current.speak('hello');
+      result.current.speak('hello', undefined, { accent: 'mixed', seedIndex: 2 });
+      result.current.speak('こんにちは', undefined, { lang: 'ja-JP', voice, pitch: 1.12, rate: 0.8 });
+    });
+
+    expect(synthMock.speak).toHaveBeenNthCalledWith(1, expect.objectContaining({ lang: 'en-GB' }));
+    expect(synthMock.speak).toHaveBeenNthCalledWith(2, expect.objectContaining({ lang: 'en-AU' }));
+    expect(synthMock.speak).toHaveBeenNthCalledWith(3, expect.objectContaining({
+      lang: 'ja-JP', voice, pitch: 1.12, rate: 0.8,
+    }));
+  });
 });

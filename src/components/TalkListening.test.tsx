@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
 import { renderWithRouter, screen, fireEvent } from '../test/test-utils';
@@ -131,5 +131,23 @@ describe('TalkListening', () => {
   it('has no accessibility violations', async () => {
     const { container } = renderWithRouter(<TalkListening talks={talks} />);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('keeps one narrator accent per talk and rotates it for the next talk in mixed mode', () => {
+    const speak = vi.mocked(window.speechSynthesis.speak);
+    speak.mockClear();
+    renderWithRouter(<TalkListening talks={talks} />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'アクセント' }), { target: { value: 'mixed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Play Talk' }));
+    fireEvent.click(screen.getByRole('button', { name: 'もう一度聞く' }));
+
+    fireEvent.click(screen.getByText('Boston'));
+    fireEvent.click(screen.getByText(/次の質問/));
+    fireEvent.click(screen.getByText('Two'));
+    fireEvent.click(screen.getByText(/スクリプトを見る/));
+    fireEvent.click(screen.getByText(/次のトーク/));
+    fireEvent.click(screen.getByRole('button', { name: 'Play Talk' }));
+
+    expect(speak.mock.calls.map(([utterance]) => utterance.lang)).toEqual(['en-US', 'en-US', 'en-GB']);
   });
 });

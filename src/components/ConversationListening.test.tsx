@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { act } from '@testing-library/react';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
 import { renderWithRouter, screen, fireEvent } from '../test/test-utils';
@@ -105,5 +106,34 @@ describe('ConversationListening', () => {
       <ConversationListening conversations={conversations} />,
     );
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('uses different voices and pitches in mixed mode and labels the revealed script', () => {
+    vi.useFakeTimers();
+    const synth = window.speechSynthesis;
+    const speak = vi.mocked(synth.speak);
+    speak.mockClear();
+    const alex = { name: 'Alex', lang: 'en-US' } as SpeechSynthesisVoice;
+    const kate = { name: 'Kate', lang: 'en-GB' } as SpeechSynthesisVoice;
+    vi.mocked(synth.getVoices).mockReturnValueOnce([alex, kate]);
+    try {
+      renderWithRouter(<ConversationListening conversations={conversations} />);
+      fireEvent.change(screen.getByRole('combobox', { name: 'アクセント' }), { target: { value: 'mixed' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Play Conversation' }));
+      act(() => vi.advanceTimersByTime(1000));
+
+      expect(speak).toHaveBeenNthCalledWith(1, expect.objectContaining({ lang: 'en-US', voice: alex, pitch: 0.88 }));
+      expect(speak).toHaveBeenNthCalledWith(2, expect.objectContaining({ lang: 'en-GB', voice: kate, pitch: 1.12 }));
+
+      fireEvent.click(screen.getByText('Room 5'));
+      fireEvent.click(screen.getByText('次の質問 →'));
+      fireEvent.click(screen.getByText('Noon'));
+      fireEvent.click(screen.getByText('スクリプトを見る →'));
+
+      expect(screen.getByText('Where is the meeting?').parentElement).toHaveTextContent(/Man\s*US/);
+      expect(screen.getByText('In room 5 at noon.').parentElement).toHaveTextContent(/Woman\s*UK/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
