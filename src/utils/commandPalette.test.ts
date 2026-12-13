@@ -13,9 +13,9 @@ const sample: PaletteCommand[] = [
 ];
 
 describe('PALETTE_COMMANDS', () => {
-  it('仕様の全目的地(34件)を定義している', () => {
-    // メイン3 + 練習9(ドリル追加) + リスニング4 + 学習管理10(my-notes/daily-quiz追加) + ツール8 = 34
-    expect(PALETTE_COMMANDS.length).toBe(34);
+  it('仕様の全目的地(38件)を定義している', () => {
+    // メイン3 + 練習11(ドリル/瞬間英作文/ミニ模試追加) + リスニング5(シャドーイング追加) + 学習管理11(my-notes/daily-quiz/daily-course追加) + ツール8 = 38
+    expect(PALETTE_COMMANDS.length).toBe(38);
   });
 
   it('全コマンドが必須フィールドを持つ', () => {
@@ -109,6 +109,21 @@ describe('PALETTE_COMMANDS', () => {
     for (const p of expected) {
       expect(paths).toContain(p);
     }
+  });
+});
+
+describe('新規ページのコマンド', () => {
+  it.each([
+    ['おまかせ', '/daily-course'],
+    ['omakase', '/daily-course'],
+    ['シャドーイング', '/shadowing'],
+    ['shadowing', '/shadowing'],
+    ['瞬間英作文', '/instant-composition'],
+    ['instant composition', '/instant-composition'],
+    ['ミニ模試', '/toeic-mock'],
+    ['toeic mock', '/toeic-mock'],
+  ])('"%s" で %s がヒットする', (query, path) => {
+    expect(filterCommands(query).map((c) => c.path)).toContain(path);
   });
 });
 

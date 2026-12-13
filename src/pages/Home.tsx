@@ -47,6 +47,8 @@ import type { LucideIcon } from 'lucide-react';
 import StreakBanner from '../components/StreakBanner';
 import DailyGoalProgress from '../components/DailyGoalProgress';
 import HomeQuiz from '../components/HomeQuiz';
+import HomeShortcuts from '../components/HomeShortcuts';
+import { useHomePreferences } from '../hooks/useHomePreferences';
 import { useLastActivity } from '../hooks/useLastActivity';
 
 const sectionMeta: Record<string, { icon: LucideIcon; color: string; gradient: string }> = {
@@ -94,6 +96,9 @@ export default function Home() {
   const { hasDiagnosed, level: userLevel, levelInfo } = useUserLevel();
   // 最後に開いた学習ページ(US-002)。last があれば『前回の続き』カードを表示する。
   const { last, clear } = useLastActivity();
+  const preferences = useHomePreferences();
+  // 目的別ビューでは機能・教材の一覧を隠し、おすすめメニューに絞る。
+  const showAll = preferences.goalView === 'all';
 
   // Match the actual review session exactly (same cap + weak-point mastery filter).
   const reviewCount = buildReviewQueue(getDueCards(), weakPoints).length;
@@ -193,6 +198,8 @@ export default function Home() {
           </div>
         </Link>
       )}
+
+      <HomeShortcuts preferences={preferences} />
 
       {/* Level Diagnostic CTA or Level Badge */}
       {!hasDiagnosed ? (
@@ -551,386 +558,390 @@ export default function Home() {
       {/* 今日のデイリー目標の進捗(US-002): StreakBanner の直後に配置 */}
       <DailyGoalProgress />
 
-      {/* Quick Links — H1: section-specific colors, H2: visual variety */}
-      <section className="mb-8 space-y-3">
-        <Link
-          to="/toeic-mock"
-          className="group flex min-h-11 items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 hover:border-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:border-indigo-800 dark:bg-indigo-950/50 dark:hover:border-indigo-500 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-gray-900 sm:gap-4 sm:p-6"
-        >
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white sm:size-14">
-            <ListChecks aria-hidden="true" className="size-6 sm:size-7" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">TOEIC 実践ミニ模試</h2>
-            <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">15分・30分で Part 1〜7 の時間配分を練習</p>
-          </div>
-          <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-indigo-700 dark:text-indigo-300" />
-        </Link>
-        {/* TOEIC模試 — featured card (purple, larger) */}
-        <Link
-          to="/toeic-practice"
-          className="animate-fade-in-up group flex items-center gap-4 rounded-2xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/50 p-6 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
-          style={{ '--stagger': '240ms' } as React.CSSProperties}
-        >
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-gradient-to-br from-purple-500 to-violet-600 shadow-sm shrink-0">
-            <FileText className="w-7 h-7 text-white" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-purple-700 dark:group-hover:text-purple-400 transition-colors">
-              TOEIC模試
-            </h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-              Part 5形式の空所補充問題で実力チェック
-            </p>
-          </div>
-          <span className="text-sm font-medium text-purple-500 group-hover:text-purple-700 dark:text-purple-400 dark:group-hover:text-purple-300 transition-colors shrink-0">
-            挑戦する &rarr;
-          </span>
-        </Link>
-
-        {/* 誤り訂正 — rose */}
-        <Link
-          to="/error-correction"
-          className="animate-fade-in-up group flex items-center gap-4 rounded-2xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
-          style={{ '--stagger': '300ms' } as React.CSSProperties}
-        >
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 shadow-sm shrink-0">
-            <Search className="w-6 h-6 text-white" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-rose-700 dark:group-hover:text-rose-400 transition-colors">
-              誤り訂正
-            </h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-              文中の文法エラーを見つけて訂正する練習
-            </p>
-          </div>
-          <span className="text-sm font-medium text-rose-500 group-hover:text-rose-700 dark:text-rose-400 dark:group-hover:text-rose-300 transition-colors shrink-0">
-            挑戦する &rarr;
-          </span>
-        </Link>
-
-        {/* Listening Practice Section — cyan (already distinct) */}
-        <div className="animate-fade-in-up rounded-2xl border border-cyan-200 dark:border-cyan-800 bg-cyan-50 dark:bg-cyan-950/50 p-5" style={{ '--stagger': '360ms' } as React.CSSProperties}>
-          <div className="flex items-center gap-3 mb-4">
-            <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 shadow-sm shrink-0">
-              <Headphones className="w-5 h-5 text-white" />
-            </div>
-            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">
-              リスニング練習
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      {showAll && (
+        <>
+          {/* Quick Links — H1: section-specific colors, H2: visual variety */}
+          <section className="mb-8 space-y-3">
             <Link
-              to="/shadowing"
-              className="group flex min-h-11 items-center gap-3 rounded-xl border border-white bg-white p-4 hover:border-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-600 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-cyan-600 dark:focus-visible:ring-cyan-400"
+              to="/toeic-mock"
+              className="group flex min-h-11 items-center gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 hover:border-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:border-indigo-800 dark:bg-indigo-950/50 dark:hover:border-indigo-500 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-gray-900 sm:gap-4 sm:p-6"
             >
-              <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300">
-                <Headphones aria-hidden="true" className="size-5" />
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white sm:size-14">
+                <ListChecks aria-hidden="true" className="size-6 sm:size-7" />
               </span>
-              <h3 className="flex-1 text-sm font-bold text-gray-900 dark:text-gray-100">聞き流し・シャドーイング</h3>
-              <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-cyan-700 dark:text-cyan-300" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">TOEIC 実践ミニ模試</h2>
+                <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">15分・30分で Part 1〜7 の時間配分を練習</p>
+              </div>
+              <ArrowRight aria-hidden="true" className="size-5 shrink-0 text-indigo-700 dark:text-indigo-300" />
             </Link>
+            {/* TOEIC模試 — featured card (purple, larger) */}
             <Link
-              to="/part1-listening"
-              className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
+              to="/toeic-practice"
+              className="animate-fade-in-up group flex items-center gap-4 rounded-2xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/50 p-6 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+              style={{ '--stagger': '240ms' } as React.CSSProperties}
             >
-              <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 shrink-0">
-                <Image className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+              <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-gradient-to-br from-purple-500 to-violet-600 shadow-sm shrink-0">
+                <FileText className="w-7 h-7 text-white" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
-                  Part 1 写真描写
-                </h3>
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                  場面を聞いて選ぶ
+                <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-purple-700 dark:group-hover:text-purple-400 transition-colors">
+                  TOEIC模試
+                </h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                  Part 5形式の空所補充問題で実力チェック
                 </p>
               </div>
-              <span className="text-xs text-cyan-500 group-hover:text-cyan-700 dark:text-cyan-400 dark:group-hover:text-cyan-300 shrink-0">&rarr;</span>
+              <span className="text-sm font-medium text-purple-500 group-hover:text-purple-700 dark:text-purple-400 dark:group-hover:text-purple-300 transition-colors shrink-0">
+                挑戦する &rarr;
+              </span>
             </Link>
+
+            {/* 誤り訂正 — rose */}
             <Link
-              to="/part2-listening"
-              className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
+              to="/error-correction"
+              className="animate-fade-in-up group flex items-center gap-4 rounded-2xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+              style={{ '--stagger': '300ms' } as React.CSSProperties}
             >
-              <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 shrink-0">
-                <Mic className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 shadow-sm shrink-0">
+                <Search className="w-6 h-6 text-white" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
-                  Part 2 応答問題
-                </h3>
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                  質問に最適な応答を選ぶ
+                <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-rose-700 dark:group-hover:text-rose-400 transition-colors">
+                  誤り訂正
+                </h2>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                  文中の文法エラーを見つけて訂正する練習
                 </p>
               </div>
-              <span className="text-xs text-cyan-500 group-hover:text-cyan-700 dark:text-cyan-400 dark:group-hover:text-cyan-300 shrink-0">&rarr;</span>
+              <span className="text-sm font-medium text-rose-500 group-hover:text-rose-700 dark:text-rose-400 dark:group-hover:text-rose-300 transition-colors shrink-0">
+                挑戦する &rarr;
+              </span>
             </Link>
-            <Link
-              to="/part3-listening"
-              className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
-            >
-              <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 shrink-0">
-                <MessagesSquare className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+
+            {/* Listening Practice Section — cyan (already distinct) */}
+            <div className="animate-fade-in-up rounded-2xl border border-cyan-200 dark:border-cyan-800 bg-cyan-50 dark:bg-cyan-950/50 p-5" style={{ '--stagger': '360ms' } as React.CSSProperties}>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 shadow-sm shrink-0">
+                  <Headphones className="w-5 h-5 text-white" />
+                </div>
+                <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                  リスニング練習
+                </h2>
               </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
-                  Part 3 会話問題
-                </h3>
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                  会話を聞いて質問に答える
-                </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <Link
+                  to="/shadowing"
+                  className="group flex min-h-11 items-center gap-3 rounded-xl border border-white bg-white p-4 hover:border-cyan-300 focus-visible:ring-2 focus-visible:ring-cyan-600 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-cyan-600 dark:focus-visible:ring-cyan-400"
+                >
+                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300">
+                    <Headphones aria-hidden="true" className="size-5" />
+                  </span>
+                  <h3 className="flex-1 text-sm font-bold text-gray-900 dark:text-gray-100">聞き流し・シャドーイング</h3>
+                  <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-cyan-700 dark:text-cyan-300" />
+                </Link>
+                <Link
+                  to="/part1-listening"
+                  className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
+                >
+                  <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 shrink-0">
+                    <Image className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
+                      Part 1 写真描写
+                    </h3>
+                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                      場面を聞いて選ぶ
+                    </p>
+                  </div>
+                  <span className="text-xs text-cyan-500 group-hover:text-cyan-700 dark:text-cyan-400 dark:group-hover:text-cyan-300 shrink-0">&rarr;</span>
+                </Link>
+                <Link
+                  to="/part2-listening"
+                  className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
+                >
+                  <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 shrink-0">
+                    <Mic className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
+                      Part 2 応答問題
+                    </h3>
+                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                      質問に最適な応答を選ぶ
+                    </p>
+                  </div>
+                  <span className="text-xs text-cyan-500 group-hover:text-cyan-700 dark:text-cyan-400 dark:group-hover:text-cyan-300 shrink-0">&rarr;</span>
+                </Link>
+                <Link
+                  to="/part3-listening"
+                  className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
+                >
+                  <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 shrink-0">
+                    <MessagesSquare className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
+                      Part 3 会話問題
+                    </h3>
+                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                      会話を聞いて質問に答える
+                    </p>
+                  </div>
+                  <span className="text-xs text-cyan-500 group-hover:text-cyan-700 dark:text-cyan-400 dark:group-hover:text-cyan-300 shrink-0">&rarr;</span>
+                </Link>
+                <Link
+                  to="/part4-listening"
+                  className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
+                >
+                  <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 shrink-0">
+                    <Radio className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
+                      Part 4 説明文問題
+                    </h3>
+                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                      トークを聞いて質問に答える
+                    </p>
+                  </div>
+                  <span className="text-xs text-cyan-500 group-hover:text-cyan-700 dark:text-cyan-400 dark:group-hover:text-cyan-300 shrink-0">&rarr;</span>
+                </Link>
+                <Link
+                  to="/dictation"
+                  className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
+                >
+                  <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 shrink-0">
+                    <PenTool className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
+                      ディクテーション
+                    </h3>
+                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                      聞いて書き取る練習
+                    </p>
+                  </div>
+                  <span className="text-xs text-cyan-500 group-hover:text-cyan-700 dark:text-cyan-400 dark:group-hover:text-cyan-300 shrink-0">&rarr;</span>
+                </Link>
               </div>
-              <span className="text-xs text-cyan-500 group-hover:text-cyan-700 dark:text-cyan-400 dark:group-hover:text-cyan-300 shrink-0">&rarr;</span>
-            </Link>
-            <Link
-              to="/part4-listening"
-              className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
-            >
-              <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 shrink-0">
-                <Radio className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
-                  Part 4 説明文問題
-                </h3>
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                  トークを聞いて質問に答える
-                </p>
-              </div>
-              <span className="text-xs text-cyan-500 group-hover:text-cyan-700 dark:text-cyan-400 dark:group-hover:text-cyan-300 shrink-0">&rarr;</span>
-            </Link>
-            <Link
-              to="/dictation"
-              className="group flex items-center gap-3 rounded-xl border border-white dark:border-gray-700 bg-white dark:bg-gray-800 p-4 transition-all duration-200 hover:shadow-md hover:-translate-y-0.5"
-            >
-              <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 shrink-0">
-                <PenTool className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">
-                  ディクテーション
-                </h3>
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                  聞いて書き取る練習
-                </p>
-              </div>
-              <span className="text-xs text-cyan-500 group-hover:text-cyan-700 dark:text-cyan-400 dark:group-hover:text-cyan-300 shrink-0">&rarr;</span>
-            </Link>
-          </div>
-        </div>
+            </div>
 
-        {/* H2: Matching + Reorder in 2-column grid on sm+ */}
-        <div className="animate-fade-in-up grid grid-cols-1 sm:grid-cols-2 gap-3" style={{ '--stagger': '420ms' } as React.CSSProperties}>
-          {/* マッチングゲーム — teal */}
-          <Link
-            to="/matching"
-            className="group flex items-center gap-4 rounded-2xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
-          >
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 shadow-sm shrink-0">
-              <Gamepad2 className="w-6 h-6 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors">
-                マッチングゲーム
-              </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                英語と日本語のペアをマッチさせよう
-              </p>
-            </div>
-            <span className="text-sm font-medium text-teal-500 group-hover:text-teal-700 dark:text-teal-400 dark:group-hover:text-teal-300 transition-colors shrink-0">
-              遊ぶ &rarr;
-            </span>
-          </Link>
-
-          {/* 語順クイズ — amber */}
-          <Link
-            to="/reorder"
-            className="group flex items-center gap-4 rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
-          >
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 shadow-sm shrink-0">
-              <Shuffle className="w-6 h-6 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">
-                語順クイズ
-              </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                英単語を正しい語順に並べ替える練習
-              </p>
-            </div>
-            <span className="text-sm font-medium text-amber-500 group-hover:text-amber-700 dark:text-amber-400 dark:group-hover:text-amber-300 transition-colors shrink-0">
-              挑戦する &rarr;
-            </span>
-          </Link>
-
-          {/* 発音練習 — sky */}
-          <Link
-            to="/pronunciation"
-            className="group flex items-center gap-4 rounded-2xl border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
-          >
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 shadow-sm shrink-0">
-              <Mic className="w-6 h-6 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors">
-                発音練習
-              </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                フレーズを声に出して発音をチェック
-              </p>
-            </div>
-            <span className="text-sm font-medium text-sky-500 group-hover:text-sky-700 dark:text-sky-400 dark:group-hover:text-sky-300 transition-colors shrink-0">
-              話す &rarr;
-            </span>
-          </Link>
-
-          <Link
-            to="/instant-composition"
-            className="group flex min-h-11 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 hover:bg-indigo-100 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-indigo-800 dark:bg-indigo-950/50 dark:hover:bg-indigo-950 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-gray-900"
-          >
-            <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
-              <MessageCircle className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">瞬間英作文</h2>
-              <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">日本語を見て、すぐに英語で言う練習</p>
-            </div>
-          </Link>
-
-          {/* 達成バッジ — yellow */}
-          <Link
-            to="/achievements"
-            className="group flex items-center gap-4 rounded-2xl border border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
-          >
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-yellow-500 to-amber-600 shadow-sm shrink-0">
-              <Medal className="w-6 h-6 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-yellow-700 dark:group-hover:text-yellow-400 transition-colors">
-                達成バッジ・目標
-              </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                学習の積み重ねと今日の目標をチェック
-              </p>
-            </div>
-            <span className="text-sm font-medium text-yellow-600 group-hover:text-yellow-700 dark:text-yellow-400 dark:group-hover:text-yellow-300 transition-colors shrink-0">
-              見る &rarr;
-            </span>
-          </Link>
-
-          {/* タイピング練習 — slate */}
-          <Link
-            to="/typing"
-            className="group flex items-center gap-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
-          >
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-slate-500 to-slate-700 shadow-sm shrink-0">
-              <Keyboard className="w-6 h-6 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-slate-700 dark:group-hover:text-slate-300 transition-colors">
-                タイピング練習
-              </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                日本語を見て英語を正しくタイプ
-              </p>
-            </div>
-            <span className="text-sm font-medium text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-300 transition-colors shrink-0">
-              入力する &rarr;
-            </span>
-          </Link>
-
-          {/* カスタム単語帳 — indigo */}
-          <Link
-            to="/decks"
-            className="group flex items-center gap-4 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
-          >
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-sm shrink-0">
-              <Layers className="w-6 h-6 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-400 transition-colors">
-                単語帳
-              </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                自分だけの単語帳を作って学習しよう
-              </p>
-            </div>
-            <span className="text-sm font-medium text-indigo-500 group-hover:text-indigo-700 dark:text-indigo-400 dark:group-hover:text-indigo-300 transition-colors shrink-0">
-              作る &rarr;
-            </span>
-          </Link>
-
-          {/* バックアップ — stone */}
-          <Link
-            to="/backup"
-            className="group flex items-center gap-4 rounded-2xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
-          >
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-stone-500 to-stone-700 shadow-sm shrink-0">
-              <Download className="w-6 h-6 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-stone-700 dark:group-hover:text-stone-300 transition-colors">
-                バックアップ
-              </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                学習データを保存・復元する
-              </p>
-            </div>
-            <span className="text-sm font-medium text-stone-500 group-hover:text-stone-700 dark:text-stone-400 dark:group-hover:text-stone-300 transition-colors shrink-0">
-              管理する &rarr;
-            </span>
-          </Link>
-        </div>
-      </section>
-
-      {/* Section Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 pb-10">
-        {sectionsMeta.map((section, sIdx) => {
-          const meta = sectionMeta[section.id] ?? {
-            icon: MessageCircle,
-            color: 'bg-gray-50 border-gray-200',
-            gradient: 'from-gray-500 to-gray-600',
-          };
-          const Icon = meta.icon;
-
-          return (
-            <Link
-              key={section.id}
-              to={`/section/${section.id}`}
-              className={`animate-fade-in-up group relative block rounded-2xl border p-6 transition-all duration-200 ${meta.color} dark:bg-gray-800 dark:border-gray-700 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}
-              style={{ '--stagger': `${480 + sIdx * 60}ms` } as React.CSSProperties}
-            >
-              {/* Icon badge */}
-              <div
-                className={`inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br ${meta.gradient} shadow-sm mb-4`}
+            {/* H2: Matching + Reorder in 2-column grid on sm+ */}
+            <div className="animate-fade-in-up grid grid-cols-1 sm:grid-cols-2 gap-3" style={{ '--stagger': '420ms' } as React.CSSProperties}>
+              {/* マッチングゲーム — teal */}
+              <Link
+                to="/matching"
+                className="group flex items-center gap-4 rounded-2xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
               >
-                <Icon className="w-6 h-6 text-white" />
-              </div>
-
-              {/* Titles */}
-              <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-400 transition-colors">
-                {section.title}
-              </h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{section.titleJa}</p>
-
-              {/* Description */}
-              <p className="mt-3 text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                {section.description}
-              </p>
-
-              {/* Footer */}
-              <div className="mt-4 flex items-center justify-between">
-                <span className="text-xs font-medium text-gray-400 dark:text-gray-500">
-                  {`${section.categoryCount} カテゴリ / ${section.lessonCount} レッスン`}
+                <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 shadow-sm shrink-0">
+                  <Gamepad2 className="w-6 h-6 text-white" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-teal-700 dark:group-hover:text-teal-400 transition-colors">
+                    マッチングゲーム
+                  </h2>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                    英語と日本語のペアをマッチさせよう
+                  </p>
+                </div>
+                <span className="text-sm font-medium text-teal-500 group-hover:text-teal-700 dark:text-teal-400 dark:group-hover:text-teal-300 transition-colors shrink-0">
+                  遊ぶ &rarr;
                 </span>
-                <span className="text-xs font-medium text-indigo-500 group-hover:text-indigo-700 dark:text-indigo-400 dark:group-hover:text-indigo-300 transition-colors">
-                  学習する &rarr;
+              </Link>
+
+              {/* 語順クイズ — amber */}
+              <Link
+                to="/reorder"
+                className="group flex items-center gap-4 rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+              >
+                <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 shadow-sm shrink-0">
+                  <Shuffle className="w-6 h-6 text-white" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">
+                    語順クイズ
+                  </h2>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                    英単語を正しい語順に並べ替える練習
+                  </p>
+                </div>
+                <span className="text-sm font-medium text-amber-500 group-hover:text-amber-700 dark:text-amber-400 dark:group-hover:text-amber-300 transition-colors shrink-0">
+                  挑戦する &rarr;
                 </span>
-              </div>
-            </Link>
-          );
-        })}
-      </section>
+              </Link>
+
+              {/* 発音練習 — sky */}
+              <Link
+                to="/pronunciation"
+                className="group flex items-center gap-4 rounded-2xl border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+              >
+                <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 shadow-sm shrink-0">
+                  <Mic className="w-6 h-6 text-white" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors">
+                    発音練習
+                  </h2>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                    フレーズを声に出して発音をチェック
+                  </p>
+                </div>
+                <span className="text-sm font-medium text-sky-500 group-hover:text-sky-700 dark:text-sky-400 dark:group-hover:text-sky-300 transition-colors shrink-0">
+                  話す &rarr;
+                </span>
+              </Link>
+
+              <Link
+                to="/instant-composition"
+                className="group flex min-h-11 items-center gap-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 hover:bg-indigo-100 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:border-indigo-800 dark:bg-indigo-950/50 dark:hover:bg-indigo-950 dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-gray-900"
+              >
+                <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
+                  <MessageCircle className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">瞬間英作文</h2>
+                  <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">日本語を見て、すぐに英語で言う練習</p>
+                </div>
+              </Link>
+
+              {/* 達成バッジ — yellow */}
+              <Link
+                to="/achievements"
+                className="group flex items-center gap-4 rounded-2xl border border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+              >
+                <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-yellow-500 to-amber-600 shadow-sm shrink-0">
+                  <Medal className="w-6 h-6 text-white" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-yellow-700 dark:group-hover:text-yellow-400 transition-colors">
+                    達成バッジ・目標
+                  </h2>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                    学習の積み重ねと今日の目標をチェック
+                  </p>
+                </div>
+                <span className="text-sm font-medium text-yellow-600 group-hover:text-yellow-700 dark:text-yellow-400 dark:group-hover:text-yellow-300 transition-colors shrink-0">
+                  見る &rarr;
+                </span>
+              </Link>
+
+              {/* タイピング練習 — slate */}
+              <Link
+                to="/typing"
+                className="group flex items-center gap-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+              >
+                <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-slate-500 to-slate-700 shadow-sm shrink-0">
+                  <Keyboard className="w-6 h-6 text-white" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-slate-700 dark:group-hover:text-slate-300 transition-colors">
+                    タイピング練習
+                  </h2>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                    日本語を見て英語を正しくタイプ
+                  </p>
+                </div>
+                <span className="text-sm font-medium text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-300 transition-colors shrink-0">
+                  入力する &rarr;
+                </span>
+              </Link>
+
+              {/* カスタム単語帳 — indigo */}
+              <Link
+                to="/decks"
+                className="group flex items-center gap-4 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+              >
+                <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-sm shrink-0">
+                  <Layers className="w-6 h-6 text-white" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-400 transition-colors">
+                    単語帳
+                  </h2>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                    自分だけの単語帳を作って学習しよう
+                  </p>
+                </div>
+                <span className="text-sm font-medium text-indigo-500 group-hover:text-indigo-700 dark:text-indigo-400 dark:group-hover:text-indigo-300 transition-colors shrink-0">
+                  作る &rarr;
+                </span>
+              </Link>
+
+              {/* バックアップ — stone */}
+              <Link
+                to="/backup"
+                className="group flex items-center gap-4 rounded-2xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900/50 p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5"
+              >
+                <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-stone-500 to-stone-700 shadow-sm shrink-0">
+                  <Download className="w-6 h-6 text-white" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 group-hover:text-stone-700 dark:group-hover:text-stone-300 transition-colors">
+                    バックアップ
+                  </h2>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                    学習データを保存・復元する
+                  </p>
+                </div>
+                <span className="text-sm font-medium text-stone-500 group-hover:text-stone-700 dark:text-stone-400 dark:group-hover:text-stone-300 transition-colors shrink-0">
+                  管理する &rarr;
+                </span>
+              </Link>
+            </div>
+          </section>
+
+          {/* Section Cards */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 pb-10">
+            {sectionsMeta.map((section, sIdx) => {
+              const meta = sectionMeta[section.id] ?? {
+                icon: MessageCircle,
+                color: 'bg-gray-50 border-gray-200',
+                gradient: 'from-gray-500 to-gray-600',
+              };
+              const Icon = meta.icon;
+
+              return (
+                <Link
+                  key={section.id}
+                  to={`/section/${section.id}`}
+                  className={`animate-fade-in-up group relative block rounded-2xl border p-6 transition-all duration-200 ${meta.color} dark:bg-gray-800 dark:border-gray-700 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}
+                  style={{ '--stagger': `${480 + sIdx * 60}ms` } as React.CSSProperties}
+                >
+                  {/* Icon badge */}
+                  <div
+                    className={`inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br ${meta.gradient} shadow-sm mb-4`}
+                  >
+                    <Icon className="w-6 h-6 text-white" />
+                  </div>
+
+                  {/* Titles */}
+                  <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-400 transition-colors">
+                    {section.title}
+                  </h2>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{section.titleJa}</p>
+
+                  {/* Description */}
+                  <p className="mt-3 text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                    {section.description}
+                  </p>
+
+                  {/* Footer */}
+                  <div className="mt-4 flex items-center justify-between">
+                    <span className="text-xs font-medium text-gray-400 dark:text-gray-500">
+                      {`${section.categoryCount} カテゴリ / ${section.lessonCount} レッスン`}
+                    </span>
+                    <span className="text-xs font-medium text-indigo-500 group-hover:text-indigo-700 dark:text-indigo-400 dark:group-hover:text-indigo-300 transition-colors">
+                      学習する &rarr;
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </section>
+        </>
+      )}
     </div>
   );
 }

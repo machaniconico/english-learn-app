@@ -2,7 +2,7 @@
 import { beforeEach, describe, it, expect } from 'vitest';
 import { axe } from 'vitest-axe';
 import * as matchers from 'vitest-axe/matchers';
-import { renderWithRouter, screen, fireEvent } from '../test/test-utils';
+import { renderWithRouter, screen, fireEvent, within } from '../test/test-utils';
 import Home from './Home';
 import { STORAGE_KEY, type LastActivity } from '../hooks/useLastActivity';
 import type { DrillMistake } from '../utils/drillMistakes';
@@ -204,5 +204,95 @@ describe('Home ストリーク保護チップ (Round 52)', () => {
     renderWithRouter(<Home />, { route: '/' });
 
     expect(screen.getByText('❄️ ストリーク保護 ×2')).toBeInTheDocument();
+  });
+});
+
+describe('Home 目的別ビュー切替', () => {
+  const viewButton = (name: string) =>
+    within(screen.getByRole('group', { name: '目的別ビュー' })).getByRole('button', { name });
+
+  it('初期値は「すべて」で、一覧を表示しおすすめメニューは出さない', () => {
+    renderWithRouter(<Home />, { route: '/' });
+
+    expect(viewButton('すべて')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { name: 'リスニング練習' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '目的別おすすめメニュー' })).not.toBeInTheDocument();
+  });
+
+  it('目的を選ぶとおすすめに絞り、「すべて表示に戻す」で復帰する', () => {
+    renderWithRouter(<Home />, { route: '/' });
+    fireEvent.click(viewButton('会話・スピーキング'));
+
+    const menu = screen.getByRole('region', { name: '目的別おすすめメニュー' });
+    expect(within(menu).getByRole('link', { name: /瞬間英作文/ })).toHaveAttribute('href', '/instant-composition');
+    expect(within(menu).queryByRole('link', { name: /SRS復習/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'リスニング練習' })).not.toBeInTheDocument();
+    expect(localStorage.getItem('english-learn-home-goal')).toBe('speaking');
+
+    fireEvent.click(within(menu).getByRole('button', { name: 'すべて表示に戻す' }));
+
+    expect(viewButton('すべて')).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'リスニング練習' })).toBeInTheDocument();
+  });
+
+  it('保存された目的を復元する', () => {
+    localStorage.setItem('english-learn-home-goal', 'toeic');
+    renderWithRouter(<Home />, { route: '/' });
+    expect(viewButton('TOEIC対策')).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('Home ピン留め', () => {
+  const pinSection = () => screen.getByRole('region', { name: 'よく使う機能' });
+  const editButton = () => screen.getByRole('button', { name: 'ピン留めを編集' });
+  const pinnedHrefs = () =>
+    within(pinSection()).queryAllByRole('link').map((link) => link.getAttribute('href'));
+
+  it('初期の4件をクイックアクセスとして表示する', () => {
+    renderWithRouter(<Home />, { route: '/' });
+    expect(pinnedHrefs()).toEqual(['/daily-course', '/drill', '/srs', '/toeic-mock']);
+    expect(editButton()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('追加・並び替え・初期化ができ、最大6件を超えない', () => {
+    renderWithRouter(<Home />, { route: '/' });
+    fireEvent.click(editButton());
+    expect(editButton()).toHaveAttribute('aria-expanded', 'true');
+
+    const toggle = (label: string) => screen.getByRole('button', { name: `${label}をピン留め` });
+    fireEvent.click(toggle('瞬間英作文'));
+    fireEvent.click(toggle('単語帳'));
+    expect(toggle('タイピング')).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(toggle('タイピング'));
+    expect(pinnedHrefs()).toHaveLength(6);
+    expect(pinnedHrefs()).not.toContain('/typing');
+
+    const moveRight = screen.getByRole('button', { name: 'おまかせ10分コースを右へ移動' });
+    moveRight.focus();
+    fireEvent.click(moveRight);
+    expect(pinnedHrefs().slice(0, 2)).toEqual(['/drill', '/daily-course']);
+    expect(screen.getByRole('button', { name: 'おまかせ10分コースを右へ移動' })).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: '初期設定に戻す' }));
+    expect(pinnedHrefs()).toEqual(['/daily-course', '/drill', '/srs', '/toeic-mock']);
+  });
+
+  it('Escape で編集パネルを閉じ、編集ボタンへフォーカスを戻す', () => {
+    renderWithRouter(<Home />, { route: '/' });
+    fireEvent.click(editButton());
+    const panel = screen.getByRole('group', { name: 'ピン留めの編集' });
+    expect(panel).toHaveFocus();
+
+    fireEvent.keyDown(panel, { key: 'Escape' });
+
+    expect(screen.queryByRole('group', { name: 'ピン留めの編集' })).not.toBeInTheDocument();
+    expect(editButton()).toHaveFocus();
+  });
+
+  it('編集パネルを開いた状態でも axe 違反がない', async () => {
+    localStorage.setItem('english-learn-home-goal', 'vocab');
+    const { container } = renderWithRouter(<Home />, { route: '/' });
+    fireEvent.click(editButton());
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

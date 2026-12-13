@@ -37,6 +37,8 @@ export const PALETTE_COMMANDS: PaletteCommand[] = [
   { id: 'typing', label: 'タイピング', path: '/typing', group: '練習', keywords: ['typing', 'taipingu', 'タイピング'] },
   { id: 'pronunciation', label: '発音', path: '/pronunciation', group: '練習', keywords: ['pronunciation', 'hatsuon', '発音'] },
   { id: 'drill', label: 'ドリルモード', path: '/drill', group: '練習', keywords: ['drill', 'continuous', 'rensoku', 'ドリル', '連続', '連続出題'] },
+  { id: 'instant-composition', label: '瞬間英作文', path: '/instant-composition', group: '練習', keywords: ['instant composition', 'shunkan eisakubun', 'speaking', '瞬間英作文', '英作文'] },
+  { id: 'toeic-mock', label: 'TOEIC実践ミニ模試', path: '/toeic-mock', group: '練習', keywords: ['toeic', 'mock test', 'mogi', 'ミニ模試', '模試'] },
 
   // --- リスニング ---
   { id: 'part1-listening', label: 'Part1', path: '/part1-listening', group: 'リスニング', keywords: ['part1', 'part 1', 'listening', 'リスニング'] },
@@ -44,7 +46,10 @@ export const PALETTE_COMMANDS: PaletteCommand[] = [
   { id: 'part3-listening', label: 'Part3', path: '/part3-listening', group: 'リスニング', keywords: ['part3', 'part 3', 'listening', 'リスニング'] },
   { id: 'part4-listening', label: 'Part4', path: '/part4-listening', group: 'リスニング', keywords: ['part4', 'part 4', 'listening', 'リスニング'] },
 
+  { id: 'shadowing', label: '聞き流し・シャドーイング', path: '/shadowing', group: 'リスニング', keywords: ['shadowing', 'listening', 'kikinagashi', '聞き流し', 'シャドーイング', 'リスニング'] },
+
   // --- 学習管理 ---
+  { id: 'daily-course', label: 'おまかせ10分コース', path: '/daily-course', group: '学習管理', keywords: ['daily course', 'omakase', '10分', 'おまかせ', 'コース'] },
   { id: 'decks', label: '単語帳', path: '/decks', group: '学習管理', keywords: ['deck', 'tangocho', '単語帳'] },
   { id: 'bookmarks', label: 'ブックマーク', path: '/bookmarks', group: '学習管理', keywords: ['bookmark', 'ブックマーク'] },
   // 単語メモ一覧(US-002): useWordNotes のメモを横断で見返す。

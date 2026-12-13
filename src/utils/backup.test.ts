@@ -401,6 +401,20 @@ describe('summarizeBackup', () => {
     expect(labels).toContain('SRS（間隔反復）');
   });
 
+  it('collects and labels the keys added for new home/learning features', () => {
+    const expected: Record<string, string> = {
+      'english-learn-speech-accent': '読み上げアクセント',
+      'english-learn-toeic-mock-history': 'TOEICミニ模試の履歴',
+      'english-learn-home-pins': 'ホームのピン留め',
+      'english-learn-home-goal': 'ホームの目的別ビュー',
+      'english-learn-daily-course-2026-12-13': 'おまかせ10分コース (2026-12-13)',
+    };
+    const s = new FakeStorage();
+    for (const key of Object.keys(expected)) s.setItem(key, 'value');
+    const entries = summarizeBackup(collectBackup(s));
+    expect(Object.fromEntries(entries.map((e) => [e.key, e.label]))).toEqual(expected);
+  });
+
   it('falls back to the stripped key for unknown keys', () => {
     const backup: BackupFile = {
       app: 'english-learn-app',

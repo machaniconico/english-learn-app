@@ -46,13 +46,18 @@ const LABEL_MAP: Record<string, string> = {
   'daily-quiz-prefs': '日替わりクイズ設定',
   'practice-quiz-prefs': '練習クイズ設定',
   'typing-records': 'タイピング記録',
+  'speech-accent': '読み上げアクセント',
+  'toeic-mock-history': 'TOEICミニ模試の履歴',
+  'home-pins': 'ホームのピン留め',
+  'home-goal': 'ホームの目的別ビュー',
 };
 
 // 日付つきキー(日替わり系)のラベル。
-const DATED_KEY_PATTERN = /^(daily-challenge|daily-quiz)-(\d{4}-\d{2}-\d{2})$/;
+const DATED_KEY_PATTERN = /^(daily-challenge|daily-quiz|daily-course)-(\d{4}-\d{2}-\d{2})$/;
 const DATED_LABELS: Record<string, string> = {
   'daily-challenge': '日替わりチャレンジ',
   'daily-quiz': '日替わりクイズ',
+  'daily-course': 'おまかせ10分コース',
 };
 
 function labelFor(stripped: string): string {
